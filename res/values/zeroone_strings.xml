@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * SPDX-FileCopyrightText: 2026 ZeroOne OS
+ * SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_pill_synced">☁ Synced</string>
+    <string name="zo_pill_sync_paused">☁ Paused</string>
+    <string name="zo_account_local">Local Device</string>
+
+    <string name="zo_my_card_title">My Card</string>
+    <string name="zo_my_card_sub_fallback">Tap to share offline QR vCard</string>
+    <string name="zo_qr_open">QR</string>
+    <string name="zo_qr_badge">vCard 3.0 · Offline Scan</string>
+    <string name="zo_qr_hint">Scan with any phone camera to save instantly</string>
+    <string name="zo_qr_copy">Copy vCard</string>
+    <string name="zo_qr_share">Share</string>
+    <string name="zo_copied">Copied to clipboard</string>
+
+    <string name="zo_nav_contacts">Contacts</string>
+    <string name="zo_nav_groups">Groups</string>
+    <string name="zo_nav_manage">Manage</string>
+
+    <string name="zo_action_call">Call</string>
+    <string name="zo_action_sms">SMS</string>
+    <string name="zo_action_failed">Unable to open app</string>
+    <string name="zo_no_phone_number">No valid phone number</string>
+    <string name="zo_whatsapp_not_installed">WhatsApp is not installed</string>
+    <string name="zo_telegram_not_installed">Telegram is not installed</string>
+    <string name="zo_sim_auto">SIM: Ask</string>
+
+    <string name="zo_manage_title">Fix &amp; Manage</string>
+    <string name="zo_scanning">Scanning contacts…</string>
+
+    <string name="zo_sync_hub_title">Contacts Sync Hub</string>
+    <string name="zo_sync_google_active">☁ Google Sync Active</string>
+    <string name="zo_sync_google_paused">☁ Google Auto-Sync Off</string>
+    <string name="zo_sync_gms_sub">2-way sync via GMS ContactsProvider</string>
+    <string name="zo_sync_carddav_active">↻ CardDAV Sync Active</string>
+    <string name="zo_sync_carddav_sub">Synced with your CardDAV provider</string>
+    <string name="zo_sync_local_only">Device Local Contacts</string>
+    <string name="zo_sync_local_sub">Add Google or DAVx⁵ CardDAV in Accounts to sync</string>
+    <string name="zo_sync_now">Sync Now</string>
+    <string name="zo_sync_triggered">Sync started for connected accounts</string>
+    <string name="zo_sync_no_accounts">No syncable cloud accounts configured</string>
+    <string name="zo_sync_breakdown">Google: %1$d · CardDAV: %2$d · Local: %3$d · SIM: %4$d</string>
+    <string name="zo_sync_accounts_hint">Tap here to open Android Account Sync settings →</string>
+
+    <string name="zo_dup_title">Smart Duplicate Merger</string>
+    <string name="zo_dup_none">All contacts look clean — 0 duplicate numbers found.</string>
+    <string name="zo_dup_found">Found %1$d duplicate contact group(s) sharing the same phone number.</string>
+    <string name="zo_dup_merge_btn">Merge (%1$d)</string>
+    <string name="zo_dup_clean">Clean</string>
+    <string name="zo_dup_merged_toast">Merged %1$d duplicate group(s) cleanly</string>
+
+    <string name="zo_norm_title">Normalize 08… → +62 8…</string>
+    <string name="zo_norm_none">All local mobile numbers already use international format.</string>
+    <string name="zo_norm_found">%1$d number(s) use local 08… format (can mismatch WA/TG &amp; Caller ID).</string>
+    <string name="zo_norm_fix_btn">Fix (%1$d)</string>
+    <string name="zo_norm_done">Done</string>
+    <string name="zo_norm_fixed_toast">Normalized %1$d phone number(s) to +62</string>
+
+    <string name="zo_backup_title">1-Tap .vcf Backup &amp; Restore</string>
+    <string name="zo_backup_desc">Offline vCard 3.0 export &amp; import via Android SAF (no storage permission needed).</string>
+    <string name="zo_backup_export">Export .vcf</string>
+    <string name="zo_backup_import">Import .vcf</string>
+    <string name="zo_backup_exported">Exported %1$d contacts to vCard</string>
+
+    <string name="zo_my_qr_title">My Contact QR Card</string>
+    <string name="zo_my_qr_desc">Instant offline QR code for sharing your contact details.</string>
+
+    <string name="zo_appearance_title">ZeroOne Appearance</string>
+    <string name="zo_amoled_title">AMOLED Pure Black</string>
+    <string name="zo_amoled_summary">Use pure #000000 canvas in Dark Mode</string>
+</resources>

@@ -90,12 +90,13 @@ import com.android.contacts.preference.ContactsPreferenceActivity;
 import com.android.contacts.util.AccountFilterUtil;
 import com.android.contacts.util.Constants;
 import com.android.contacts.util.ImplicitIntentsUtil;
-import com.android.contacts.util.MaterialColorMapUtils;
 import com.android.contacts.util.PermissionsUtil;
 import com.android.contacts.util.SharedPreferenceUtil;
 import com.android.contacts.util.SyncUtil;
 import com.android.contacts.util.ViewUtil;
 import com.android.contacts.widget.FloatingActionButtonController;
+import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
+import com.android.contacts.zeroone.ZeroOnePeopleChromeHelper;
 import com.android.contactsbind.FeatureHighlightHelper;
 import com.android.contactsbind.HelpUtils;
 import com.android.contactsbind.ObjectFactory;
@@ -187,6 +188,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private DrawerFragment mDrawerFragment;
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
+    private ZeroOnePeopleChromeHelper mZeroOneChrome;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -410,6 +412,22 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         }
 
         createViewsAndFragments();
+
+        mZeroOneChrome = new ZeroOnePeopleChromeHelper(this,
+                new ZeroOnePeopleChromeHelper.NavigationCallbacks() {
+                    @Override
+                    public void onSelectContactsTab() {
+                        switchToAllContacts();
+                    }
+
+                    @Override
+                    public void onSelectGroupsTab() {
+                        if (mDrawerLayout != null) {
+                            mDrawerLayout.openDrawer(GravityCompat.START);
+                        }
+                    }
+                });
+        mZeroOneChrome.attach();
 
         if (!PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
@@ -638,6 +656,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mSaveServiceListener = new SaveServiceListener();
         LocalBroadcastManager.getInstance(this).registerReceiver(mSaveServiceListener,
                 new IntentFilter(ContactSaveService.BROADCAST_GROUP_DELETED));
+
+        if (mZeroOneChrome != null) {
+            mZeroOneChrome.onResume();
+        }
     }
 
     public void updateStatusBarBackground() {
@@ -648,7 +670,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (!CompatUtils.isLollipopCompatible()) return;
         if (color == -1) {
             mDrawerLayout.setStatusBarBackgroundColor(
-                    MaterialColorMapUtils.getStatusBarColor(this));
+                    ZeroOneContactsStyleEngine.windowBg(this));
         } else {
             mDrawerLayout.setStatusBarBackgroundColor(color);
         }
@@ -658,6 +680,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onDestroy() {
+        if (mZeroOneChrome != null) {
+            mZeroOneChrome.onDestroy();
+        }
         mProviderStatusWatcher.removeListener(mProviderStatusListener);
         mContactListFilterController.removeListener(mFilterListener);
         super.onDestroy();

@@ -88,6 +88,7 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.View.OnClickListener;
 import android.view.View.OnCreateContextMenuListener;
 import android.view.WindowManager;
@@ -170,6 +171,7 @@ import com.android.contacts.util.UriUtils;
 import com.android.contacts.util.ViewUtil;
 import com.android.contacts.widget.MultiShrinkScroller;
 import com.android.contacts.widget.MultiShrinkScroller.MultiShrinkScrollerListener;
+import com.android.contacts.zeroone.ZeroOneQuickContactBinder;
 import com.android.contacts.widget.QuickContactImageView;
 import com.android.contactsbind.HelpUtils;
 
@@ -1075,6 +1077,9 @@ public class QuickContactActivity extends ContactsActivity {
                         // the results, for example.
                         if (data == mContactData && !isCancelled()) {
                             bindDataToCards(cardDataModel);
+                            ViewGroup cardContainer = (ViewGroup) findViewById(R.id.card_container);
+                            ZeroOneQuickContactBinder.bind(
+                                    QuickContactActivity.this, cardContainer, data);
                             showActivity();
                         }
                     }

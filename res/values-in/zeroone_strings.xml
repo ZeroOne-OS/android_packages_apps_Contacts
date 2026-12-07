@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+ * SPDX-FileCopyrightText: 2026 ZeroOne OS
+ * SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_pill_synced">☁ Sinkron</string>
+    <string name="zo_pill_sync_paused">☁ Dijeda</string>
+    <string name="zo_account_local">Lokal Perangkat</string>
+
+    <string name="zo_my_card_title">Kartu Saya</string>
+    <string name="zo_my_card_sub_fallback">Ketuk untuk bagikan QR vCard offline</string>
+    <string name="zo_qr_open">QR</string>
+    <string name="zo_qr_badge">vCard 3.0 · Pindai Offline</string>
+    <string name="zo_qr_hint">Pindai pakai kamera HP mana saja untuk langsung simpan</string>
+    <string name="zo_qr_copy">Salin vCard</string>
+    <string name="zo_qr_share">Bagikan</string>
+    <string name="zo_copied">Disalin ke papan klip</string>
+
+    <string name="zo_nav_contacts">Kontak</string>
+    <string name="zo_nav_groups">Grup</string>
+    <string name="zo_nav_manage">Kelola</string>
+
+    <string name="zo_action_call">Telepon</string>
+    <string name="zo_action_sms">SMS</string>
+    <string name="zo_action_failed">Gagal membuka aplikasi</string>
+    <string name="zo_no_phone_number">Nomor telepon tidak valid</string>
+    <string name="zo_whatsapp_not_installed">WhatsApp belum terpasang</string>
+    <string name="zo_telegram_not_installed">Telegram belum terpasang</string>
+    <string name="zo_sim_auto">SIM: Tanya</string>
+
+    <string name="zo_manage_title">Perbaiki &amp; Kelola</string>
+    <string name="zo_scanning">Memindai kontak…</string>
+
+    <string name="zo_sync_hub_title">Pusat Sinkron Kontak</string>
+    <string name="zo_sync_google_active">☁ Sinkron Google Aktif</string>
+    <string name="zo_sync_google_paused">☁ Auto-Sinkron Google Mati</string>
+    <string name="zo_sync_gms_sub">Sinkron 2 arah lewat GMS ContactsProvider</string>
+    <string name="zo_sync_carddav_active">↻ Sinkron CardDAV Aktif</string>
+    <string name="zo_sync_carddav_sub">Tersinkron dengan server CardDAV Anda</string>
+    <string name="zo_sync_local_only">Kontak Lokal Perangkat</string>
+    <string name="zo_sync_local_sub">Tambahkan akun Google atau DAVx⁵ CardDAV untuk sinkron</string>
+    <string name="zo_sync_now">Sinkron</string>
+    <string name="zo_sync_triggered">Sinkronisasi dimulai untuk akun terhubung</string>
+    <string name="zo_sync_no_accounts">Belum ada akun cloud yang terhubung</string>
+    <string name="zo_sync_breakdown">Google: %1$d · CardDAV: %2$d · Lokal: %3$d · SIM: %4$d</string>
+    <string name="zo_sync_accounts_hint">Ketuk untuk buka pengaturan Sinkron Akun Android →</string>
+
+    <string name="zo_dup_title">Gabung Duplikat Pintar</string>
+    <string name="zo_dup_none">Semua kontak bersih — 0 nomor duplikat ditemukan.</string>
+    <string name="zo_dup_found">Ditemukan %1$d grup kontak duplikat dengan nomor yang sama.</string>
+    <string name="zo_dup_merge_btn">Gabung (%1$d)</string>
+    <string name="zo_dup_clean">Bersih</string>
+    <string name="zo_dup_merged_toast">Berhasil menggabung %1$d grup duplikat</string>
+
+    <string name="zo_norm_title">Rapikan 08… → +62 8…</string>
+    <string name="zo_norm_none">Semua nomor lokal sudah memakai format internasional.</string>
+    <string name="zo_norm_found">%1$d nomor masih memakai format 08… (bisa bentrok dengan WA/TG &amp; Caller ID).</string>
+    <string name="zo_norm_fix_btn">Rapikan (%1$d)</string>
+    <string name="zo_norm_done">Selesai</string>
+    <string name="zo_norm_fixed_toast">Berhasil merapikan %1$d nomor ke +62</string>
+
+    <string name="zo_backup_title">Cadangan &amp; Pulihkan .vcf 1-Tap</string>
+    <string name="zo_backup_desc">Ekspor &amp; impor vCard 3.0 offline lewat SAF Android (tanpa izin penyimpanan).</string>
+    <string name="zo_backup_export">Ekspor .vcf</string>
+    <string name="zo_backup_import">Impor .vcf</string>
+    <string name="zo_backup_exported">Berhasil mengekspor %1$d kontak ke vCard</string>
+
+    <string name="zo_my_qr_title">Kartu QR Kontak Saya</string>
+    <string name="zo_my_qr_desc">Kode QR offline instan untuk berbagi info kontak Anda.</string>
+
+    <string name="zo_appearance_title">Tampilan ZeroOne</string>
+    <string name="zo_amoled_title">AMOLED Hitam Pekat</string>
+    <string name="zo_amoled_summary">Gunakan kanvas #000000 penuh pada Mode Gelap</string>
+</resources>

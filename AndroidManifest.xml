@@ -627,6 +627,12 @@
                 android:value="true" />
         </provider>
 
+        <activity
+            android:name=".zeroone.ZeroOneManageActivity"
+            android:exported="false"
+            android:label="@string/zo_manage_title"
+            android:theme="@style/PeopleActivityTheme" />
+
     </application>
 
     <!-- Allows the contacts app to see the activities and services needed
@@ -720,6 +726,13 @@
             <action android:name="com.android.camera.action.CROP" />
             <data android:mimeType="image/*" />
         </intent>
+
+        <!-- ZeroOne direct messenger actions -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="org.thunderdog.challegram" />
 
     </queries>
 

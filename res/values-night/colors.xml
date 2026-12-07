@@ -1,18 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
+ * SPDX-FileCopyrightText: 2020 The LineageOS Project
+ * SPDX-FileCopyrightText: 2026 ZeroOne OS
  * SPDX-License-Identifier: Apache-2.0
- * Copyright (C) 2020 The LineageOS Project
 -->
 <resources>
     <!-- Background color of pinned header items. -->
     <color name="list_item_pinned_header_color">@*android:color/system_neutral1_900</color>
 
     <!-- Color of contact name in list. -->
-    <color name="contact_list_name_text_color">#dadada</color>
+    <color name="contact_list_name_text_color">#F2F3F8</color>
+    <color name="primary_text_color">#F2F3F8</color>
+    <color name="secondary_text_color">#A6ABBE</color>
+    <color name="dialtacts_primary_text_color">#F2F3F8</color>
+    <color name="dialtacts_secondary_text_color">#A6ABBE</color>
+    <color name="quantum_black_text">#F2F3F8</color>
+    <color name="quantum_black_secondary_text">#A6ABBE</color>
+    <color name="quantum_black_hint_text">#767B90</color>
+    <color name="quickcontact_entry_header_text_color">#F2F3F8</color>
+    <color name="quickcontact_entry_sub_header_text_color">#A6ABBE</color>
 
     <!-- Color of the background of the contact detail and editor pages -->
     <color name="background_primary">@*android:color/system_neutral1_900</color>
     <color name="contact_all_list_background_color">@*android:color/system_neutral1_900</color>
+    <color name="card_margin_color">@*android:color/system_neutral1_900</color>
+    <color name="expanding_entry_card_background_color">@*android:color/system_neutral1_800</color>
+    <color name="expanding_entry_card_button_text_color">@*android:color/system_accent1_200</color>
+    <color name="empty_state_background">@*android:color/system_neutral1_900</color>
+    <color name="contextual_selection_bar_color">@*android:color/system_neutral1_800</color>
+    <color name="contextual_selection_bar_status_bar_color">@*android:color/system_neutral1_900</color>
 
-    <color name="fab_color">@android:color/system_accent1_100</color>
+    <!-- Dynamic Monet accents in Dark Mode -->
+    <color name="primary_color">@*android:color/system_neutral1_900</color>
+    <color name="primary_color_dark">@*android:color/system_neutral1_900</color>
+    <color name="action_bar_background">@*android:color/system_neutral1_900</color>
+    <color name="people_app_theme_color">@*android:color/system_accent1_200</color>
+    <color name="dialtacts_theme_color">@*android:color/system_accent1_200</color>
+    <color name="fab_color">@*android:color/system_accent1_200</color>
+    <color name="contacts_accent_color">@*android:color/system_accent1_800</color>
+    <color name="nav_item_selected_background">#24FFFFFF</color>
+    <color name="editor_icon_color">#A6ABBE</color>
 </resources>
