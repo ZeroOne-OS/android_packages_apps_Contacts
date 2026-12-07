@@ -20,6 +20,11 @@ license {
     ],
 }
 
+// Base product makefiles (handheld_product.mk) list Contacts; ZeroOneContacts overrides it.
+phony {
+    name: "Contacts",
+}
+
 android_app {
     name: "ZeroOneContacts",
 
