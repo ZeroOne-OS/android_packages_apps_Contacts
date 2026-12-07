@@ -21,7 +21,7 @@ license {
 }
 
 android_app {
-    name: "Contacts",
+    name: "ZeroOneContacts",
 
     srcs: [
         "src/**/*.java",
@@ -49,6 +49,10 @@ android_app {
     certificate: "shared",
     product_specific: true,
     privileged: true,
+    overrides: [
+        "Contacts",
+        "GoogleContacts",
+    ],
     required: ["privapp_whitelist_com.android.contacts"],
 
     optimize: {

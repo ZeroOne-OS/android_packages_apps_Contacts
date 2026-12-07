@@ -18,7 +18,7 @@ android_test {
 
     srcs: ["src/**/*.java"],
 
-    instrumentation_for: "Contacts",
+    instrumentation_for: "ZeroOneContacts",
 
     sdk_version: "current",
     min_sdk_version: "21",
