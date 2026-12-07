@@ -11,7 +11,20 @@
     <string name="zo_account_local">Lokal Perangkat</string>
 
     <string name="zo_my_card_title">Kartu Saya</string>
+    <string name="zo_my_card_overline">KARTU SAYA · ZEROONE ID</string>
     <string name="zo_my_card_sub_fallback">Ketuk untuk bagikan QR vCard offline</string>
+    <string name="zo_search_hint">Cari nama, nomor, atau catatan…</string>
+    <string name="zo_fav_section_title">VIP &amp; Favorit</string>
+    <string name="zo_fav_section_meta">Ketuk untuk Poster</string>
+    <string name="zo_chip_all">Semua</string>
+    <string name="zo_chip_favorites">★ Favorit</string>
+    <string name="zo_chip_google">☁ Google</string>
+    <string name="zo_chip_local">📱 Lokal</string>
+    <string name="zo_chip_duplicates">⚡ Duplikat</string>
+    <string name="zo_badge_google">Google</string>
+    <string name="zo_badge_carddav">CardDAV</string>
+    <string name="zo_badge_sim">SIM</string>
+    <string name="zo_badge_local">Lokal</string>
     <string name="zo_qr_open">QR</string>
     <string name="zo_qr_badge">vCard 3.0 · Pindai Offline</string>
     <string name="zo_qr_hint">Pindai pakai kamera HP mana saja untuk langsung simpan</string>

@@ -147,6 +147,68 @@ public final class ZeroOneContactsStyleEngine {
         return isNight(context) ? 0xFFFFD38C : 0xFF9E6200;
     }
 
+    @ColorInt
+    public static int googleBadgeBg(Context context) {
+        return isNight(context) ? 0x2960A5FA : 0xFFDBEAFE;
+    }
+
+    @ColorInt
+    public static int googleBadgeText(Context context) {
+        return isNight(context) ? 0xFF7CC0FF : 0xFF1D4ED8;
+    }
+
+    /** Builds a connected alphabetical contact card drawable (22dp outer, 10dp inner corners). */
+    public static GradientDrawable createConnectedCardDrawable(
+            Context ctx, boolean firstInGroup, boolean lastInGroup) {
+        boolean dark = isNight(ctx);
+        boolean soft = isSoftDepth(ctx);
+        float topR = dp(ctx, (soft || firstInGroup) ? 22f : 10f);
+        float botR = dp(ctx, (soft || lastInGroup) ? 22f : 10f);
+        float[] radii = new float[]{topR, topR, topR, topR, botR, botR, botR, botR};
+        int base = surfaceLow(ctx);
+
+        GradientDrawable gd;
+        if (soft) {
+            int top = dark ? blend(base, Color.WHITE, 0.08f) : Color.WHITE;
+            int bottom = dark ? base : blend(base, 0xFF141C38, 0.045f);
+            gd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bottom});
+            gd.setStroke((int) Math.max(1f, dp(ctx, 1f)), dark ? 0x1AFFFFFF : 0x12141C38);
+        } else {
+            gd = new GradientDrawable();
+            gd.setColor(base);
+            gd.setStroke((int) Math.max(1f, dp(ctx, 0.75f)), outlineColor(ctx));
+        }
+        gd.setCornerRadii(radii);
+        return gd;
+    }
+
+    public static GradientDrawable createMiniPill(Context ctx, @ColorInt int fillColor) {
+        GradientDrawable gd = new GradientDrawable();
+        gd.setCornerRadius(dp(ctx, 999f));
+        gd.setColor(fillColor);
+        return gd;
+    }
+
+    public static GradientDrawable createSearchPillDrawable(Context ctx) {
+        float r = dp(ctx, 28f);
+        boolean dark = isNight(ctx);
+        boolean soft = isSoftDepth(ctx);
+        int bg = dark ? surfaceMid(ctx) : surfaceLow(ctx);
+        GradientDrawable gd;
+        if (soft) {
+            int top = dark ? blend(bg, Color.WHITE, 0.06f) : Color.WHITE;
+            int bottom = dark ? surfaceLow(ctx) : blend(Color.WHITE, surfaceMid(ctx), 0.45f);
+            gd = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, bottom});
+            gd.setStroke((int) Math.max(1f, dp(ctx, 1f)), dark ? 0x18FFFFFF : 0x10141C38);
+        } else {
+            gd = new GradientDrawable();
+            gd.setColor(bg);
+            gd.setStroke((int) Math.max(1f, dp(ctx, 1f)), outlineColor(ctx));
+        }
+        gd.setCornerRadius(r);
+        return gd;
+    }
+
     public static void applyActivityChrome(Activity activity) {
         if (activity == null) return;
         final int bg = windowBg(activity);

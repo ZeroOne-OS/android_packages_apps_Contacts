@@ -11,7 +11,20 @@
     <string name="zo_account_local">Local Device</string>
 
     <string name="zo_my_card_title">My Card</string>
+    <string name="zo_my_card_overline">MY CARD · ZEROONE ID</string>
     <string name="zo_my_card_sub_fallback">Tap to share offline QR vCard</string>
+    <string name="zo_search_hint">Search name, number, or note…</string>
+    <string name="zo_fav_section_title">VIP &amp; Favorites</string>
+    <string name="zo_fav_section_meta">Tap for Poster</string>
+    <string name="zo_chip_all">All</string>
+    <string name="zo_chip_favorites">★ Favorites</string>
+    <string name="zo_chip_google">☁ Google</string>
+    <string name="zo_chip_local">📱 Local</string>
+    <string name="zo_chip_duplicates">⚡ Duplicates</string>
+    <string name="zo_badge_google">Google</string>
+    <string name="zo_badge_carddav">CardDAV</string>
+    <string name="zo_badge_sim">SIM</string>
+    <string name="zo_badge_local">Local</string>
     <string name="zo_qr_open">QR</string>
     <string name="zo_qr_badge">vCard 3.0 · Offline Scan</string>
     <string name="zo_qr_hint">Scan with any phone camera to save instantly</string>

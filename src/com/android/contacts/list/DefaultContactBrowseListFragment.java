@@ -522,6 +522,9 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         mSearchHeaderView = inflater.inflate(R.layout.search_header, null, false);
         headerContainer.addView(mSearchHeaderView);
         getListView().addHeaderView(headerContainer, null, false);
+        getListView().setDivider(null);
+        getListView().setDividerHeight(0);
+        getListView().setClipToPadding(false);
         checkHeaderViewVisibility();
 
         mSearchProgress = getView().findViewById(R.id.search_progress);

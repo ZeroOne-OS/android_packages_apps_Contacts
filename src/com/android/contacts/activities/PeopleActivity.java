@@ -426,6 +426,49 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                             mDrawerLayout.openDrawer(GravityCompat.START);
                         }
                     }
+
+                    @Override
+                    public void onSearchPillClicked() {
+                        if (mContactsListFragment != null
+                                && mContactsListFragment.getActionBarAdapter() != null) {
+                            mContactsListFragment.getActionBarAdapter().setSearchMode(true);
+                        }
+                    }
+
+                    @Override
+                    public void onFilterChipSelected(int filterKind) {
+                        if (mContactListFilterController == null) return;
+                        if (filterKind == ZeroOnePeopleChromeHelper.FILTER_FAVORITES) {
+                            mContactListFilterController.setContactListFilter(
+                                    ContactListFilter.createFilterWithType(
+                                            ContactListFilter.FILTER_TYPE_STARRED), false);
+                        } else if (filterKind == ZeroOnePeopleChromeHelper.FILTER_GOOGLE) {
+                            List<AccountInfo> googleAccounts =
+                                    mAccountTypeManager.getWritableGoogleAccounts();
+                            if (googleAccounts != null && !googleAccounts.isEmpty()) {
+                                AccountWithDataSet acc = googleAccounts.get(0).getAccount();
+                                mContactListFilterController.setContactListFilter(
+                                        ContactListFilter.createAccountFilter(
+                                                acc.type, acc.name, acc.dataSet, null), false);
+                            } else {
+                                Toast.makeText(PeopleActivity.this,
+                                        R.string.zo_sync_no_accounts, Toast.LENGTH_SHORT).show();
+                            }
+                        } else if (filterKind == ZeroOnePeopleChromeHelper.FILTER_LOCAL) {
+                            mContactListFilterController.setContactListFilter(
+                                    ContactListFilter.createDeviceContactsFilter(null), false);
+                        } else {
+                            switchToAllContacts();
+                        }
+                    }
+
+                    @Override
+                    public void onStyleChanged() {
+                        if (mContactsListFragment != null
+                                && mContactsListFragment.getListView() != null) {
+                            mContactsListFragment.getListView().invalidateViews();
+                        }
+                    }
                 });
         mZeroOneChrome.attach();
 

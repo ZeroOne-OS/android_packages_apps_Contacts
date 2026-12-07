@@ -33,6 +33,7 @@ import android.view.View;
 import com.android.contacts.compat.ContactsCompat;
 import com.android.contacts.model.account.AccountWithDataSet;
 import com.android.contacts.preference.ContactsPreferences;
+import com.android.contacts.zeroone.ZeroOneContactsDirectoryCache;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -263,6 +264,9 @@ public class DefaultContactListAdapter extends ContactListAdapter {
         } else {
             view.setSnippet(null);
         }
+
+        long contactId = cursor.getLong(ContactQuery.CONTACT_ID);
+        view.bindZeroOneCard(ZeroOneContactsDirectoryCache.getMeta(contactId));
     }
 
     private boolean isCustomFilterForPhoneNumbersOnly() {
