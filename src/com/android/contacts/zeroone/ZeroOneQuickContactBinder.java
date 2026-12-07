@@ -81,7 +81,7 @@ public final class ZeroOneQuickContactBinder {
         wrapper.setTag(TAG_ACTION_STRIP);
         wrapper.setOrientation(LinearLayout.VERTICAL);
         int hPad = dp(activity, 12);
-        wrapper.setPadding(hPad, dp(8), hPad, dp(6));
+        wrapper.setPadding(hPad, dp(activity, 8), hPad, dp(activity, 6));
 
         final String finalName = displayName != null ? displayName : "";
         final String finalPhone = primaryPhone;
@@ -210,7 +210,7 @@ public final class ZeroOneQuickContactBinder {
         tv.setTextSize(11.5f);
         tv.setTypeface(null, android.graphics.Typeface.BOLD);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(dp(ctx, 11), dp(7), dp(11), dp(7));
+        tv.setPadding(dp(ctx, 11), dp(ctx, 7), dp(ctx, 11), dp(ctx, 7));
         ZeroOneContactsStyleEngine.applyPillSurface(tv, active);
         tv.setTextColor(active
                 ? ZeroOneContactsStyleEngine.onPrimaryContainer(ctx)
