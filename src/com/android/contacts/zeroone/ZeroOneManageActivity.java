@@ -16,6 +16,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -172,6 +173,18 @@ public class ZeroOneManageActivity extends AppCompatActivity {
 
         mScroll.addView(mContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // The window is edge-to-edge: keep the header below the status bar / cutout and the last
+        // card above the gesture bar, while the background still runs under both.
+        final int padTop = dp(12);
+        final int padBottom = dp(32);
+        mScroll.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            mContainer.setPadding(pad + bars.left, padTop + bars.top,
+                    pad + bars.right, padBottom + bars.bottom);
+            return insets;
+        });
         setContentView(mScroll);
     }
 
