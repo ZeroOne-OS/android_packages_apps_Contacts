@@ -85,6 +85,8 @@
     <string name="zo_my_qr_desc">Instant offline QR code for sharing your contact details.</string>
 
     <string name="zo_appearance_title">ZeroOne Appearance</string>
+    <string name="zo_soft_depth_title">Soft Depth style</string>
+    <string name="zo_soft_depth_summary">Raised, softly shaded surfaces instead of flat Material 3 Expressive</string>
     <string name="zo_amoled_title">AMOLED Pure Black</string>
     <string name="zo_amoled_summary">Follows Settings › Dark theme › Pure black</string>
 </resources>

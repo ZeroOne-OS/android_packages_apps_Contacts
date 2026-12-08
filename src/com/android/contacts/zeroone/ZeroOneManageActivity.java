@@ -54,7 +54,6 @@ public class ZeroOneManageActivity extends AppCompatActivity {
     private LinearLayout mContainer;
     private ScrollView mScroll;
     private TextView mHeaderTitle;
-    private TextView mHeaderStyleBtn;
     private TextView mSyncTitle;
     private TextView mSyncSubtitle;
     private TextView mSyncBreakdown;
@@ -132,19 +131,6 @@ public class ZeroOneManageActivity extends AppCompatActivity {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         header.addView(mHeaderTitle, titleLp);
 
-        mHeaderStyleBtn = new TextView(this);
-        mHeaderStyleBtn.setTextSize(12f);
-        mHeaderStyleBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        mHeaderStyleBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
-        mHeaderStyleBtn.setOnClickListener(v -> {
-            ZeroOneContactsPrefs.toggleUiStyle(this);
-            applyThemeAndSurfaces();
-            Toast.makeText(this,
-                    ZeroOneContactsPrefs.isSoftDepth(this)
-                            ? R.string.zo_style_soft_depth : R.string.zo_style_expressive,
-                    Toast.LENGTH_SHORT).show();
-        });
-        header.addView(mHeaderStyleBtn);
         mContainer.addView(header);
 
         // 1. Sync Hub Hero Card
@@ -473,6 +459,37 @@ public class ZeroOneManageActivity extends AppCompatActivity {
         title.setTag("textPrimary");
         card.addView(title);
 
+        // UI style (moved here from the header pill), same control as in Gallery.
+        LinearLayout styleRow = new LinearLayout(this);
+        styleRow.setOrientation(LinearLayout.HORIZONTAL);
+        styleRow.setGravity(Gravity.CENTER_VERTICAL);
+        styleRow.setPadding(0, dp(10), 0, 0);
+        LinearLayout styleCol = new LinearLayout(this);
+        styleCol.setOrientation(LinearLayout.VERTICAL);
+        TextView styleTitle = new TextView(this);
+        styleTitle.setText(R.string.zo_soft_depth_title);
+        styleTitle.setTextSize(14f);
+        styleTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        styleTitle.setTag("textPrimary");
+        styleCol.addView(styleTitle);
+        TextView styleSub = new TextView(this);
+        styleSub.setText(R.string.zo_soft_depth_summary);
+        styleSub.setTextSize(12f);
+        styleSub.setTag("textSecondary");
+        styleCol.addView(styleSub);
+        styleRow.addView(styleCol, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch styleSwitch = new Switch(this);
+        styleSwitch.setChecked(ZeroOneContactsPrefs.isSoftDepth(this));
+        styleSwitch.setOnCheckedChangeListener((btn, checked) -> {
+            if (checked != ZeroOneContactsPrefs.isSoftDepth(this)) {
+                ZeroOneContactsPrefs.toggleUiStyle(this);
+            }
+            applyThemeAndSurfaces();
+        });
+        styleRow.addView(styleSwitch);
+        card.addView(styleRow);
+
         LinearLayout amoledRow = new LinearLayout(this);
         amoledRow.setOrientation(LinearLayout.HORIZONTAL);
         amoledRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -581,10 +598,6 @@ public class ZeroOneManageActivity extends AppCompatActivity {
         mScroll.setBackgroundColor(ZeroOneContactsStyleEngine.windowBg(this));
         mHeaderTitle.setTextColor(ZeroOneContactsStyleEngine.textPrimary(this));
 
-        boolean soft = ZeroOneContactsPrefs.isSoftDepth(this);
-        mHeaderStyleBtn.setText(soft ? "◈ Soft" : "✦ M3");
-        ZeroOneContactsStyleEngine.applyPillSurface(mHeaderStyleBtn, true);
-        mHeaderStyleBtn.setTextColor(ZeroOneContactsStyleEngine.onPrimaryContainer(this));
 
         ZeroOneContactsStyleEngine.applyHeroSurface(mSyncHeroCard, 26f);
         int onHero = ZeroOneContactsStyleEngine.onPrimaryContainer(this);
