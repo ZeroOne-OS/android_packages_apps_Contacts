@@ -89,4 +89,16 @@
     <string name="zo_soft_depth_summary">Permukaan timbul dengan bayangan lembut, bukan Material 3 Expressive yang datar</string>
     <string name="zo_amoled_title">AMOLED Hitam Pekat</string>
     <string name="zo_amoled_summary">Mengikuti Setelan › Tema gelap › Hitam</string>
+
+    <!-- Groups tab -->
+    <string name="zo_groups_loading">Memuat grup…</string>
+    <string name="zo_groups_create">Grup baru</string>
+    <string name="zo_groups_create_sub">Telepon, kirim pesan, atau email ke beberapa kontak sekaligus</string>
+    <string name="zo_groups_empty">Belum ada grup. Buat satu untuk menghubungi beberapa kontak sekaligus.</string>
+    <plurals name="zo_groups_count">
+        <item quantity="other">%d grup</item>
+    </plurals>
+    <plurals name="zo_group_members">
+        <item quantity="other">%d kontak</item>
+    </plurals>
 </resources>

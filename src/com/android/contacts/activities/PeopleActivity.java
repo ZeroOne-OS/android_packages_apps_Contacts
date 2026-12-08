@@ -55,6 +55,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.Toast;
 
@@ -96,6 +97,7 @@ import com.android.contacts.util.SyncUtil;
 import com.android.contacts.util.ViewUtil;
 import com.android.contacts.widget.FloatingActionButtonController;
 import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
+import com.android.contacts.zeroone.ZeroOneGroupsPanel;
 import com.android.contacts.zeroone.ZeroOnePeopleChromeHelper;
 import com.android.contactsbind.FeatureHighlightHelper;
 import com.android.contactsbind.HelpUtils;
@@ -189,6 +191,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private ContactsActionBarDrawerToggle mToggle;
     private Toolbar mToolbar;
     private ZeroOnePeopleChromeHelper mZeroOneChrome;
+    private ZeroOneGroupsPanel mGroupsPanel;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -417,14 +420,15 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                 new ZeroOnePeopleChromeHelper.NavigationCallbacks() {
                     @Override
                     public void onSelectContactsTab() {
+                        if (mGroupsPanel != null) mGroupsPanel.hide();
                         switchToAllContacts();
                     }
 
                     @Override
                     public void onSelectGroupsTab() {
-                        if (mDrawerLayout != null) {
-                            mDrawerLayout.openDrawer(GravityCompat.START);
-                        }
+                        // A page of group cards instead of the AOSP navigation drawer.
+                        if (isGroupView()) switchToAllContacts();
+                        if (mGroupsPanel != null) mGroupsPanel.show();
                     }
 
                     @Override
@@ -478,6 +482,20 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                     }
                 });
         mZeroOneChrome.attach();
+
+        mGroupsPanel = new ZeroOneGroupsPanel(this, new ZeroOneGroupsPanel.Callbacks() {
+            @Override
+            public void onOpenGroup(long groupId) {
+                mGroupsPanel.hide();
+                onGroupMenuItemClicked(groupId);
+            }
+
+            @Override
+            public void onCreateGroup() {
+                onCreateGroupMenuItemClicked();
+            }
+        });
+        mGroupsPanel.attachTo((FrameLayout) findViewById(R.id.contacts_list_container));
 
         if (!PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
             requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
@@ -710,6 +728,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (mZeroOneChrome != null) {
             mZeroOneChrome.onResume();
         }
+        if (mGroupsPanel != null) {
+            mGroupsPanel.onResume();
+        }
     }
 
     public void updateStatusBarBackground() {
@@ -732,6 +753,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     protected void onDestroy() {
         if (mZeroOneChrome != null) {
             mZeroOneChrome.onDestroy();
+        }
+        if (mGroupsPanel != null) {
+            mGroupsPanel.onDestroy();
         }
         mProviderStatusWatcher.removeListener(mProviderStatusListener);
         mContactListFilterController.removeListener(mFilterListener);
@@ -877,6 +901,13 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             return;
         }
 
+        // ZeroOne Groups page: back returns to the Contacts tab.
+        if (mGroupsPanel != null && mGroupsPanel.isShown()) {
+            mGroupsPanel.hide();
+            if (mZeroOneChrome != null) mZeroOneChrome.setActiveTab(0);
+            return;
+        }
+
         // Handle the back event in "second level".
         if (isGroupView()) {
             onBackPressedGroupView();
@@ -912,6 +943,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             mMembersFragment.getActionBarAdapter().setSearchMode(false);
         } else {
             switchToAllContacts();
+            if (mGroupsPanel != null && mZeroOneChrome != null
+                    && mZeroOneChrome.getActiveTab() == 1) {
+                mGroupsPanel.show();
+            }
         }
     }
 
@@ -1053,6 +1088,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     private void switchToOrUpdateGroupView(String action) {
+        // Opening a group (from the Groups page or right after creating one) covers the page.
+        if (mGroupsPanel != null) mGroupsPanel.hide();
         // If group fragment is active and visible, we simply update it.
         if (mMembersFragment != null && !mMembersFragment.isInactive()) {
             mMembersFragment.updateExistingGroupFragment(mGroupUri, action);

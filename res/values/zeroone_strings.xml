@@ -89,4 +89,18 @@
     <string name="zo_soft_depth_summary">Raised, softly shaded surfaces instead of flat Material 3 Expressive</string>
     <string name="zo_amoled_title">AMOLED Pure Black</string>
     <string name="zo_amoled_summary">Follows Settings › Dark theme › Pure black</string>
+
+    <!-- Groups tab -->
+    <string name="zo_groups_loading">Loading groups…</string>
+    <string name="zo_groups_create">New group</string>
+    <string name="zo_groups_create_sub">Call, message or email several contacts at once</string>
+    <string name="zo_groups_empty">No groups yet. Create one to reach several contacts at once.</string>
+    <plurals name="zo_groups_count">
+        <item quantity="one">%d group</item>
+        <item quantity="other">%d groups</item>
+    </plurals>
+    <plurals name="zo_group_members">
+        <item quantity="one">%d contact</item>
+        <item quantity="other">%d contacts</item>
+    </plurals>
 </resources>

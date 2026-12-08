@@ -249,6 +249,10 @@ public final class ZeroOnePeopleChromeHelper {
         mExecutor.shutdownNow();
     }
 
+    public int getActiveTab() {
+        return mActiveTab;
+    }
+
     public void setActiveTab(int tab) {
         mActiveTab = tab;
         if (tab == 0) mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
