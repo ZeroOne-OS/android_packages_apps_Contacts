@@ -193,6 +193,10 @@ public final class ZeroOnePeopleChromeHelper {
         refreshHeaderData();
 
         mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
+
+        // Clear the floating dock by its real height (incl. the nav bar), not a fixed 96dp.
+        org.zeroone.support.appstyle.ZeroOneDockInsets.keepClearOfDock(
+                mActivity.findViewById(R.id.contacts_list_container), mDockCapsule, 0, 12f);
     }
 
     private void moveHeaderIntoList() {

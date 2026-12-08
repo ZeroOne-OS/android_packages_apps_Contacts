@@ -33,7 +33,7 @@
         android:layout_height="match_parent"
         android:layout_width="match_parent"
         android:clipToPadding="false"
-        android:paddingBottom="96dp" />
+        android:paddingBottom="0dp" />
 
     <!-- ZeroOne Contacts 2.0 Floating Pill Bottom Navigation Dock -->
     <LinearLayout
