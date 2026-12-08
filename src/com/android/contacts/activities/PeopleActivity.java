@@ -51,6 +51,7 @@ import android.util.Log;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -108,6 +109,7 @@ import com.google.common.util.concurrent.Futures;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.zeroone.support.appstyle.ZeroOneTabSwipe;
 
 /**
  * Displays a list to browse contacts.
@@ -192,6 +194,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private Toolbar mToolbar;
     private ZeroOnePeopleChromeHelper mZeroOneChrome;
     private ZeroOneGroupsPanel mGroupsPanel;
+    private ZeroOneTabSwipe mTabSwipe;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -482,6 +485,17 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                     }
                 });
         mZeroOneChrome.attach();
+        mTabSwipe = new ZeroOneTabSwipe(this, new ZeroOneTabSwipe.Callback() {
+            @Override
+            public boolean isSwipeEnabled() {
+                return canSwipeTabs();
+            }
+
+            @Override
+            public boolean onSwipe(int direction) {
+                return mZeroOneChrome != null && mZeroOneChrome.selectAdjacentTab(direction);
+            }
+        });
 
         mGroupsPanel = new ZeroOneGroupsPanel(this, new ZeroOneGroupsPanel.Callbacks() {
             @Override
@@ -887,6 +901,31 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         }
 
         return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (mTabSwipe != null && mTabSwipe.onDispatchTouchEvent(ev)) {
+            return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    /** Pages follow a swipe only on the main Contacts / Groups pages, not in search or selection. */
+    private boolean canSwipeTabs() {
+        if (mZeroOneChrome == null || !mZeroOneChrome.isChromeVisible()) {
+            return false;
+        } else if (isInSecondLevel()) {
+            return false;
+        } else if (mContactsListFragment == null
+                || mContactsListFragment.getActionBarAdapter() == null) {
+            return false;
+        } else if (mContactsListFragment.getActionBarAdapter().isSearchMode()
+                || mContactsListFragment.getActionBarAdapter().isSelectionMode()) {
+            return false;
+        } else {
+            return !isFinishing() && !isDestroyed();
+        }
     }
 
     @Override

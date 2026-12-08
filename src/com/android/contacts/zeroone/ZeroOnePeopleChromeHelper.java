@@ -260,6 +260,28 @@ public final class ZeroOnePeopleChromeHelper {
         updateTopSectionsVisibility();
     }
 
+    /** Whether the header and the floating dock are shown (not in search or selection). */
+    public boolean isChromeVisible() {
+        return mChromeVisible && mDockCapsule != null
+                && mDockCapsule.getVisibility() == View.VISIBLE;
+    }
+
+    /**
+     * Moves between the Contacts and Groups pages as if their dock item was tapped.
+     *
+     * @param direction +1 for the next page, -1 for the previous one
+     * @return whether the page changed
+     */
+    public boolean selectAdjacentTab(int direction) {
+        if (direction == 1 && mActiveTab == 0 && mNavGroups != null) {
+            return mNavGroups.performClick();
+        } else if (direction == -1 && mActiveTab == 1 && mNavContacts != null) {
+            return mNavContacts.performClick();
+        } else {
+            return false;
+        }
+    }
+
     public void setChromeVisible(boolean visible) {
         mChromeVisible = visible;
         updateTopSectionsVisibility();
