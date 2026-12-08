@@ -11,15 +11,13 @@ import android.content.res.ColorStateList;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
-import android.transition.AutoTransition;
-import android.transition.TransitionManager;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.widget.AbsListView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
@@ -51,6 +49,8 @@ public final class ZeroOnePeopleChromeHelper {
         void onSearchPillClicked();
         void onFilterChipSelected(int filterKind);
         void onStyleChanged();
+        /** The all-contacts list, or null while its fragment has no view. */
+        ListView getContactsListView();
     }
 
     private final Activity mActivity;
@@ -98,12 +98,10 @@ public final class ZeroOnePeopleChromeHelper {
     private int mActiveFilter = FILTER_ALL;
     private boolean mChromeVisible = true;
     private boolean mHasFavorites = false;
-    // My Card and the favorites strip fold away once the list is scrolled, so the list gets
-    // the room; they come back when the list is back at the top.
-    private boolean mHeaderCollapsed = false;
-    private ViewTreeObserver mScrollObserver;
-    private final ViewTreeObserver.OnScrollChangedListener mScrollListener =
-            this::onContentScrolled;
+    // My Card and the favorites strip are moved into the contact list as a header view, so
+    // they scroll away with the list instead of pinning half the screen above it.
+    private LinearLayout mListHeader;
+    private ListView mListHeaderHost;
 
     public ZeroOnePeopleChromeHelper(Activity activity, NavigationCallbacks callbacks) {
         mActivity = activity;
@@ -176,6 +174,7 @@ public final class ZeroOnePeopleChromeHelper {
                 updateFilterChipStyles();
                 updateTopSectionsVisibility();
                 if (mCallbacks != null) mCallbacks.onSelectContactsTab();
+                mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
             });
         }
         if (mNavGroups != null) {
@@ -193,40 +192,35 @@ public final class ZeroOnePeopleChromeHelper {
         applySurfaces();
         refreshHeaderData();
 
-        mScrollObserver = mActivity.getWindow().getDecorView().getViewTreeObserver();
-        mScrollObserver.addOnScrollChangedListener(mScrollListener);
+        mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
     }
 
-    private void onContentScrolled() {
-        if (mActiveTab != 0 || !mChromeVisible) return;
-        View view = mActivity.findViewById(android.R.id.list);
-        if (!(view instanceof AbsListView) || !view.isShown()) return;
-        AbsListView list = (AbsListView) view;
+    private void moveHeaderIntoList() {
+        // Ask for the all-contacts list explicitly: contacts_list_container is reused by the
+        // group members fragment, which has its own android.R.id.list.
+        ListView list = mCallbacks != null ? mCallbacks.getContactsListView() : null;
+        if (list == null || list == mListHeaderHost) return;
 
-        int first = list.getFirstVisiblePosition();
-        View firstChild = list.getChildCount() > 0 ? list.getChildAt(0) : null;
-        int top = firstChild != null ? firstChild.getTop() : 0;
-        int padTop = list.getListPaddingTop();
-        boolean atTop = firstChild == null || (first == 0 && top >= padTop);
-        boolean scrolledAway = first > 0
-                || (firstChild != null && top < padTop - ZeroOneContactsStyleEngine.dp(mActivity, 24f));
-
-        if (!mHeaderCollapsed && scrolledAway) {
-            setHeaderCollapsed(true);
-        } else if (mHeaderCollapsed && atTop) {
-            setHeaderCollapsed(false);
+        // A new list (the fragment view was recreated, e.g. after the Groups tab) gets a fresh
+        // container: the old one may still be a child of the dead list, so only the cards move.
+        if (mListHeaderHost != null) {
+            mListHeaderHost.removeHeaderView(mListHeader);
         }
+        mListHeader = new LinearLayout(mActivity);
+        mListHeader.setOrientation(LinearLayout.VERTICAL);
+        mListHeader.setLayoutParams(new AbsListView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        reparentIntoHeader(mMyCardBanner);
+        reparentIntoHeader(mFavoritesSection);
+        list.addHeaderView(mListHeader, null, false);
+        mListHeaderHost = list;
     }
 
-    private void setHeaderCollapsed(boolean collapsed) {
-        if (mHeaderCollapsed == collapsed) return;
-        View container = mActivity.findViewById(R.id.fragment_container);
-        if (container instanceof ViewGroup) {
-            TransitionManager.beginDelayedTransition(
-                    (ViewGroup) container, new AutoTransition().setDuration(180));
-        }
-        mHeaderCollapsed = collapsed;
-        updateTopSectionsVisibility();
+    private void reparentIntoHeader(View child) {
+        if (child == null || !(child.getParent() instanceof ViewGroup)) return;
+        ViewGroup.LayoutParams lp = child.getLayoutParams();
+        ((ViewGroup) child.getParent()).removeView(child);
+        mListHeader.addView(child, lp);
     }
 
     private void bindFilterChip(TextView chip, int filterKind) {
@@ -242,20 +236,18 @@ public final class ZeroOnePeopleChromeHelper {
     }
 
     public void onResume() {
+        moveHeaderIntoList();
         applySurfaces();
         refreshHeaderData();
     }
 
     public void onDestroy() {
-        if (mScrollObserver != null && mScrollObserver.isAlive()) {
-            mScrollObserver.removeOnScrollChangedListener(mScrollListener);
-        }
-        mScrollObserver = null;
         mExecutor.shutdownNow();
     }
 
     public void setActiveTab(int tab) {
         mActiveTab = tab;
+        if (tab == 0) mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
         updateNavState();
         updateTopSectionsVisibility();
     }
@@ -275,13 +267,13 @@ public final class ZeroOnePeopleChromeHelper {
         if (mFilterChipsScroll != null) mFilterChipsScroll.setVisibility(dirVis);
         if (mMyCardBanner != null) {
             mMyCardBanner.setVisibility(
-                    (showDirectory && mActiveFilter == FILTER_ALL && !mHeaderCollapsed)
+                    (showDirectory && mActiveFilter == FILTER_ALL)
                             ? View.VISIBLE : View.GONE);
         }
         if (mFavoritesSection != null) {
             mFavoritesSection.setVisibility(
-                    (showDirectory && mActiveFilter == FILTER_ALL && mHasFavorites
-                            && !mHeaderCollapsed) ? View.VISIBLE : View.GONE);
+                    (showDirectory && mActiveFilter == FILTER_ALL && mHasFavorites)
+                            ? View.VISIBLE : View.GONE);
         }
     }
 

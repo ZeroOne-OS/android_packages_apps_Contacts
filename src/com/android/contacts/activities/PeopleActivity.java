@@ -463,6 +463,13 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                     }
 
                     @Override
+                    public android.widget.ListView getContactsListView() {
+                        return mContactsListFragment != null
+                                && mContactsListFragment.getView() != null
+                                ? mContactsListFragment.getListView() : null;
+                    }
+
+                    @Override
                     public void onStyleChanged() {
                         if (mContactsListFragment != null
                                 && mContactsListFragment.getListView() != null) {
