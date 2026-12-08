@@ -86,5 +86,5 @@
 
     <string name="zo_appearance_title">ZeroOne Appearance</string>
     <string name="zo_amoled_title">AMOLED Pure Black</string>
-    <string name="zo_amoled_summary">Use pure #000000 canvas in Dark Mode</string>
+    <string name="zo_amoled_summary">Follows Settings › Dark theme › Pure black</string>
 </resources>

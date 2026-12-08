@@ -20,7 +20,6 @@ public final class ZeroOneContactsPrefs {
     public static final int STYLE_SOFT_DEPTH = 1;
 
     private static final String KEY_UI_STYLE = "ui_style";
-    private static final String KEY_AMOLED_DARK = "amoled_dark";
     private static final String KEY_SIM_PREFIX = "pref_sim_";
     private static final String KEY_COUNTRY_PREFIX = "country_prefix";
 
@@ -49,14 +48,6 @@ public final class ZeroOneContactsPrefs {
         int next = isSoftDepth(context) ? STYLE_EXPRESSIVE : STYLE_SOFT_DEPTH;
         setUiStyle(context, next);
         return next;
-    }
-
-    public static boolean isAmoledDark(Context context) {
-        return prefs(context).getBoolean(KEY_AMOLED_DARK, false);
-    }
-
-    public static void setAmoledDark(Context context, boolean enabled) {
-        prefs(context).edit().putBoolean(KEY_AMOLED_DARK, enabled).apply();
     }
 
     public static String getCountryPrefix(Context context) {

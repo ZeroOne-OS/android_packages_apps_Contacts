@@ -495,13 +495,14 @@ public class ZeroOneManageActivity extends AppCompatActivity {
         amoledRow.addView(col, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        // Pure black is the system setting (Settings > Dark theme > Pure black): the switch
+        // only shows its state and the row opens that screen.
         mAmoledSwitch = new Switch(this);
-        mAmoledSwitch.setChecked(ZeroOneContactsPrefs.isAmoledDark(this));
-        mAmoledSwitch.setOnCheckedChangeListener((btn, checked) -> {
-            ZeroOneContactsPrefs.setAmoledDark(this, checked);
-            applyThemeAndSurfaces();
-        });
+        mAmoledSwitch.setChecked(ZeroOneContactsStyleEngine.isAmoled(this));
+        mAmoledSwitch.setClickable(false);
+        mAmoledSwitch.setFocusable(false);
         amoledRow.addView(mAmoledSwitch);
+        amoledRow.setOnClickListener(v -> ZeroOneContactsStyleEngine.openPureBlackSettings(this));
         card.addView(amoledRow);
 
         return card;
