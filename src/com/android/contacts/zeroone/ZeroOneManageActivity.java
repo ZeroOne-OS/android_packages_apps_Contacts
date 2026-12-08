@@ -598,7 +598,6 @@ public class ZeroOneManageActivity extends AppCompatActivity {
         mScroll.setBackgroundColor(ZeroOneContactsStyleEngine.windowBg(this));
         mHeaderTitle.setTextColor(ZeroOneContactsStyleEngine.textPrimary(this));
 
-
         ZeroOneContactsStyleEngine.applyHeroSurface(mSyncHeroCard, 26f);
         int onHero = ZeroOneContactsStyleEngine.onPrimaryContainer(this);
         mSyncTitle.setTextColor(onHero);
