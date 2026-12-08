@@ -21,7 +21,6 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.widget.Toolbar;
 
@@ -62,7 +61,6 @@ public final class ZeroOnePeopleChromeHelper {
     private View mToolbarFrame;
     private Toolbar mToolbar;
     private TextView mSyncPill;
-    private TextView mStylePill;
 
     private View mSearchPill;
     private ImageView mSearchIcon;
@@ -116,7 +114,6 @@ public final class ZeroOnePeopleChromeHelper {
         mToolbarFrame = mActivity.findViewById(R.id.toolbar_frame);
         mToolbar = mActivity.findViewById(R.id.toolbar);
         mSyncPill = mActivity.findViewById(R.id.zo_sync_pill);
-        mStylePill = mActivity.findViewById(R.id.zo_style_pill);
 
         mSearchPill = mActivity.findViewById(R.id.zo_search_pill);
         mSearchIcon = mActivity.findViewById(R.id.zo_search_icon);
@@ -151,18 +148,6 @@ public final class ZeroOnePeopleChromeHelper {
 
         if (mSyncPill != null) {
             mSyncPill.setOnClickListener(v -> openManageHub());
-        }
-        if (mStylePill != null) {
-            mStylePill.setOnClickListener(v -> {
-                ZeroOneContactsPrefs.toggleUiStyle(mActivity);
-                applySurfaces();
-                refreshFavoritesStrip(ZeroOneContactsDirectoryCache.getCachedFavorites());
-                if (mCallbacks != null) mCallbacks.onStyleChanged();
-                Toast.makeText(mActivity,
-                        ZeroOneContactsPrefs.isSoftDepth(mActivity)
-                                ? R.string.zo_style_soft_depth : R.string.zo_style_expressive,
-                        Toast.LENGTH_SHORT).show();
-            });
         }
         if (mSearchPill != null) {
             mSearchPill.setOnClickListener(v -> {
@@ -320,11 +305,6 @@ public final class ZeroOnePeopleChromeHelper {
         if (mSyncPill != null) {
             ZeroOneContactsStyleEngine.applyPillSurface(mSyncPill, false);
             mSyncPill.setTextColor(ZeroOneContactsStyleEngine.successText(mActivity));
-        }
-        if (mStylePill != null) {
-            mStylePill.setText(ZeroOneContactsPrefs.isSoftDepth(mActivity) ? "◈ Soft" : "✦ M3");
-            ZeroOneContactsStyleEngine.applyPillSurface(mStylePill, true);
-            mStylePill.setTextColor(ZeroOneContactsStyleEngine.onPrimaryContainer(mActivity));
         }
 
         if (mSearchPill != null) {
