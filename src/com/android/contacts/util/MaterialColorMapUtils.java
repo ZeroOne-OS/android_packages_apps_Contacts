@@ -22,10 +22,8 @@ import android.content.res.TypedArray;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.Trace;
-import androidx.core.content.ContextCompat;
 
 import com.android.contacts.R;
-import com.android.contacts.activities.PeopleActivity;
 
 public class MaterialColorMapUtils {
     private final TypedArray sPrimaryColors;
@@ -185,21 +183,15 @@ public class MaterialColorMapUtils {
      * Returns status bar color for group view and non-group views.
      */
     public static int getStatusBarColor(Activity activity) {
-        final boolean isGroupView = activity instanceof PeopleActivity
-                && ((PeopleActivity) activity).isGroupView();
-        return isGroupView
-                ? ContextCompat.getColor(activity, R.color.group_primary_color_dark)
-                : ContextCompat.getColor(activity, R.color.primary_color_dark);
+        // ZeroOne: the toolbar sits on the page canvas (black under AMOLED), not on the old
+        // AOSP primary color, which reset it to neutral1_900 on every mode change.
+        return com.android.contacts.zeroone.ZeroOneContactsStyleEngine.windowBg(activity);
     }
 
     /**
      * Returns toolbar color for group view and non-group views.
      */
     public static int getToolBarColor(Activity activity) {
-        final boolean isGroupView = activity instanceof PeopleActivity
-                && ((PeopleActivity) activity).isGroupView();
-        return isGroupView
-                ? ContextCompat.getColor(activity, R.color.group_primary_color)
-                : ContextCompat.getColor(activity, R.color.primary_color);
+        return com.android.contacts.zeroone.ZeroOneContactsStyleEngine.windowBg(activity);
     }
 }

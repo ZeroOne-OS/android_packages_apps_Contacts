@@ -11,7 +11,12 @@ import android.content.res.ColorStateList;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
+import android.transition.AutoTransition;
+import android.transition.TransitionManager;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
+import android.widget.AbsListView;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -95,6 +100,12 @@ public final class ZeroOnePeopleChromeHelper {
     private int mActiveFilter = FILTER_ALL;
     private boolean mChromeVisible = true;
     private boolean mHasFavorites = false;
+    // My Card and the favorites strip fold away once the list is scrolled, so the list gets
+    // the room; they come back when the list is back at the top.
+    private boolean mHeaderCollapsed = false;
+    private ViewTreeObserver mScrollObserver;
+    private final ViewTreeObserver.OnScrollChangedListener mScrollListener =
+            this::onContentScrolled;
 
     public ZeroOnePeopleChromeHelper(Activity activity, NavigationCallbacks callbacks) {
         mActivity = activity;
@@ -196,6 +207,41 @@ public final class ZeroOnePeopleChromeHelper {
 
         applySurfaces();
         refreshHeaderData();
+
+        mScrollObserver = mActivity.getWindow().getDecorView().getViewTreeObserver();
+        mScrollObserver.addOnScrollChangedListener(mScrollListener);
+    }
+
+    private void onContentScrolled() {
+        if (mActiveTab != 0 || !mChromeVisible) return;
+        View view = mActivity.findViewById(android.R.id.list);
+        if (!(view instanceof AbsListView) || !view.isShown()) return;
+        AbsListView list = (AbsListView) view;
+
+        int first = list.getFirstVisiblePosition();
+        View firstChild = list.getChildCount() > 0 ? list.getChildAt(0) : null;
+        int top = firstChild != null ? firstChild.getTop() : 0;
+        int padTop = list.getListPaddingTop();
+        boolean atTop = firstChild == null || (first == 0 && top >= padTop);
+        boolean scrolledAway = first > 0
+                || (firstChild != null && top < padTop - ZeroOneContactsStyleEngine.dp(mActivity, 24f));
+
+        if (!mHeaderCollapsed && scrolledAway) {
+            setHeaderCollapsed(true);
+        } else if (mHeaderCollapsed && atTop) {
+            setHeaderCollapsed(false);
+        }
+    }
+
+    private void setHeaderCollapsed(boolean collapsed) {
+        if (mHeaderCollapsed == collapsed) return;
+        View container = mActivity.findViewById(R.id.fragment_container);
+        if (container instanceof ViewGroup) {
+            TransitionManager.beginDelayedTransition(
+                    (ViewGroup) container, new AutoTransition().setDuration(180));
+        }
+        mHeaderCollapsed = collapsed;
+        updateTopSectionsVisibility();
     }
 
     private void bindFilterChip(TextView chip, int filterKind) {
@@ -216,6 +262,10 @@ public final class ZeroOnePeopleChromeHelper {
     }
 
     public void onDestroy() {
+        if (mScrollObserver != null && mScrollObserver.isAlive()) {
+            mScrollObserver.removeOnScrollChangedListener(mScrollListener);
+        }
+        mScrollObserver = null;
         mExecutor.shutdownNow();
     }
 
@@ -240,12 +290,13 @@ public final class ZeroOnePeopleChromeHelper {
         if (mFilterChipsScroll != null) mFilterChipsScroll.setVisibility(dirVis);
         if (mMyCardBanner != null) {
             mMyCardBanner.setVisibility(
-                    (showDirectory && mActiveFilter == FILTER_ALL) ? View.VISIBLE : View.GONE);
+                    (showDirectory && mActiveFilter == FILTER_ALL && !mHeaderCollapsed)
+                            ? View.VISIBLE : View.GONE);
         }
         if (mFavoritesSection != null) {
             mFavoritesSection.setVisibility(
-                    (showDirectory && mActiveFilter == FILTER_ALL && mHasFavorites)
-                            ? View.VISIBLE : View.GONE);
+                    (showDirectory && mActiveFilter == FILTER_ALL && mHasFavorites
+                            && !mHeaderCollapsed) ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -258,6 +309,10 @@ public final class ZeroOnePeopleChromeHelper {
         View root = mActivity.findViewById(R.id.root);
         if (root != null) root.setBackgroundColor(bg);
         if (mToolbarFrame != null) mToolbarFrame.setBackgroundColor(bg);
+        // The list fragment's root draws ?attr/contact_browser_background (neutral1_900), which
+        // showed as a grey band behind the cards under AMOLED black.
+        View listLayout = mActivity.findViewById(R.id.pinned_header_list_layout);
+        if (listLayout != null) listLayout.setBackgroundColor(bg);
         if (mToolbar != null) {
             mToolbar.setTitleTextColor(ZeroOneContactsStyleEngine.textPrimary(mActivity));
         }
