@@ -493,7 +493,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
             @Override
             public boolean onSwipe(int direction) {
-                return mZeroOneChrome != null && mZeroOneChrome.selectAdjacentTab(direction);
+                return mZeroOneChrome != null && mZeroOneChrome.selectAdjacentFilter(direction);
             }
         });
 
@@ -911,9 +911,12 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         return super.dispatchTouchEvent(ev);
     }
 
-    /** Pages follow a swipe only on the main Contacts / Groups pages, not in search or selection. */
+    /**
+     * A sideways swipe moves between the filter chips on the Contacts page (All, Favorites, ...).
+     * Off on Groups, in search and in selection.
+     */
     private boolean canSwipeTabs() {
-        if (mZeroOneChrome == null || !mZeroOneChrome.isChromeVisible()) {
+        if (mZeroOneChrome == null || !mZeroOneChrome.canSwipeFilters()) {
             return false;
         } else if (isInSecondLevel()) {
             return false;

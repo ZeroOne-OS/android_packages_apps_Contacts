@@ -266,20 +266,48 @@ public final class ZeroOnePeopleChromeHelper {
                 && mDockCapsule.getVisibility() == View.VISIBLE;
     }
 
+    /** Whether the filter chips are shown (Contacts page), so a swipe can move between them. */
+    public boolean canSwipeFilters() {
+        return isChromeVisible() && mActiveTab == 0 && mFilterChipsScroll != null
+                && mFilterChipsScroll.getVisibility() == View.VISIBLE;
+    }
+
     /**
-     * Moves between the Contacts and Groups pages as if their dock item was tapped.
+     * Selects the filter chip next to the current one (All, Favorites, Google, Local), as if it
+     * was tapped. Duplicates opens another screen and is skipped, as are hidden chips.
      *
-     * @param direction +1 for the next page, -1 for the previous one
-     * @return whether the page changed
+     * @param direction +1 for the next chip, -1 for the previous one
+     * @return whether the filter changed
      */
-    public boolean selectAdjacentTab(int direction) {
-        if (direction == 1 && mActiveTab == 0 && mNavGroups != null) {
-            return mNavGroups.performClick();
-        } else if (direction == -1 && mActiveTab == 1 && mNavContacts != null) {
-            return mNavContacts.performClick();
-        } else {
+    public boolean selectAdjacentFilter(int direction) {
+        if ((direction != 1 && direction != -1) || !canSwipeFilters()) {
             return false;
         }
+        TextView[] chips = {mChipAll, mChipFavorites, mChipGoogle, mChipLocal};
+        int[] filters = {FILTER_ALL, FILTER_FAVORITES, FILTER_GOOGLE, FILTER_LOCAL};
+        java.util.List<Integer> shown = new java.util.ArrayList<>();
+        int current = -1;
+        for (int i = 0; i < chips.length; i++) {
+            if (chips[i] == null || chips[i].getVisibility() != View.VISIBLE) continue;
+            if (filters[i] == mActiveFilter) current = shown.size();
+            shown.add(i);
+        }
+        if (current < 0) return false;
+        int target = current + direction;
+        if (target < 0 || target >= shown.size()) return false;
+        TextView chip = chips[shown.get(target)];
+        if (!chip.performClick()) return false;
+        // Keep the new chip in view when the row is wider than the screen.
+        if (mFilterChipsScroll instanceof android.widget.HorizontalScrollView) {
+            android.widget.HorizontalScrollView row =
+                    (android.widget.HorizontalScrollView) mFilterChipsScroll;
+            row.post(() -> {
+                View parent = (View) chip.getParent();
+                int left = chip.getLeft() + (parent != null ? parent.getLeft() : 0);
+                row.smoothScrollTo(Math.max(0, left - row.getPaddingStart()), 0);
+            });
+        }
+        return true;
     }
 
     public void setChromeVisible(boolean visible) {
