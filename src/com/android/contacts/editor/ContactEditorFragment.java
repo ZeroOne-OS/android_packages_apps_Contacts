@@ -91,6 +91,7 @@ import com.android.contacts.util.ContactPhotoUtils;
 import com.android.contacts.util.ImplicitIntentsUtil;
 import com.android.contacts.util.MaterialColorMapUtils;
 import com.android.contacts.util.UiClosables;
+import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
 import com.android.contactsbind.HelpUtils;
 
 import com.google.common.base.Preconditions;
@@ -778,14 +779,29 @@ public class ContactEditorFragment extends Fragment
         saveMenu.setVisible(!isEditingReadOnlyRawContact());
         if (saveMenu.isVisible()) {
             // Since we're using a custom action layout we have to manually hook up the handler.
-            saveMenu.getActionView()
-                    .setOnClickListener(
-                            new View.OnClickListener() {
-                                @Override
-                                public void onClick(View v) {
-                                    onOptionsItemSelected(saveMenu);
-                                }
-                            });
+            View saveActionView = saveMenu.getActionView();
+            if (saveActionView != null && mContext != null) {
+                ZeroOneContactsStyleEngine.applyAccentTile(
+                        saveActionView, ZeroOneContactsStyleEngine.primary(mContext), 999f);
+                int padH = Math.round(ZeroOneContactsStyleEngine.dp(mContext, 18f));
+                int padV = Math.round(ZeroOneContactsStyleEngine.dp(mContext, 7f));
+                saveActionView.setPadding(padH, padV, padH, padV);
+                saveActionView.setMinimumHeight(
+                        Math.round(ZeroOneContactsStyleEngine.dp(mContext, 36f)));
+                if (saveActionView instanceof TextView) {
+                    TextView tv = (TextView) saveActionView;
+                    tv.setAllCaps(false);
+                    tv.setTextColor(ZeroOneContactsStyleEngine.onPrimary(mContext));
+                    tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+                }
+                saveActionView.setOnClickListener(
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                onOptionsItemSelected(saveMenu);
+                            }
+                        });
+            }
         }
 
         final MenuItem helpMenu = menu.findItem(R.id.menu_help);

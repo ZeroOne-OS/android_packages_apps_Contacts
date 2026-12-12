@@ -18,6 +18,7 @@ package com.android.contacts.preference;
 
 import android.content.res.Configuration;
 import android.database.Cursor;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.preference.PreferenceActivity;
 import android.provider.ContactsContract.DisplayNameSources;
@@ -44,6 +45,7 @@ import com.android.contacts.model.account.AccountWithDataSet;
 import com.android.contacts.preference.DisplayOptionsPreferenceFragment.ProfileListener;
 import com.android.contacts.preference.DisplayOptionsPreferenceFragment.ProfileQuery;
 import com.android.contacts.util.AccountSelectionUtil;
+import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
 
 /** Contacts settings. */
 public final class ContactsPreferenceActivity extends PreferenceActivity
@@ -69,10 +71,14 @@ public final class ContactsPreferenceActivity extends PreferenceActivity
         mCompatDelegate.onCreate(savedInstanceState);
 
         MoreContactUtils.setupEdgeToEdge(this, null);
+        ZeroOneContactsStyleEngine.applyActivityChrome(this);
 
         final ActionBar actionBar = mCompatDelegate.getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayOptions(ActionBar.DISPLAY_HOME_AS_UP, ActionBar.DISPLAY_HOME_AS_UP);
+            actionBar.setElevation(0f);
+            actionBar.setBackgroundDrawable(
+                    new ColorDrawable(ZeroOneContactsStyleEngine.windowBg(this)));
         }
 
         mProviderStatusWatcher = ProviderStatusWatcher.getInstance(this);

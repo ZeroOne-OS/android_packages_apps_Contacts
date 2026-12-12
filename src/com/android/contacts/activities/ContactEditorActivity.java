@@ -20,9 +20,14 @@ import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
 
@@ -40,6 +45,7 @@ import com.android.contacts.interactions.ContactDeletionInteraction;
 import com.android.contacts.model.RawContactDeltaList;
 import com.android.contacts.util.DialogManager;
 import com.android.contacts.util.ImplicitIntentsUtil;
+import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
 
 import java.io.FileNotFoundException;
 import java.util.ArrayList;
@@ -322,6 +328,7 @@ public class ContactEditorActivity extends AppCompatContactsActivity
         mToolbar.setTitle(mActionBarTitleResId);
         // Set activity title for Talkback
         setTitle(mActionBarTitleResId);
+        applyZeroOneEditorChrome();
 
         mFragment =
                 (ContactEditor) getFragmentManager().findFragmentById(R.id.contact_editor_fragment);
@@ -344,6 +351,91 @@ public class ContactEditorActivity extends AppCompatContactsActivity
 
         if (Intent.ACTION_INSERT.equals(action)) {
             DynamicShortcuts.reportShortcutUsed(this, DynamicShortcuts.SHORTCUT_ADD_CONTACT);
+        }
+    }
+
+    private void applyZeroOneEditorChrome() {
+        ZeroOneContactsStyleEngine.applyActivityChrome(this);
+        int bg = ZeroOneContactsStyleEngine.windowBg(this);
+        int textPrimary = ZeroOneContactsStyleEngine.textPrimary(this);
+        View container = findViewById(R.id.fragment_container);
+        if (container != null) {
+            container.setBackgroundColor(bg);
+        }
+        if (mToolbar != null) {
+            mToolbar.setBackgroundColor(bg);
+            mToolbar.setElevation(0f);
+            mToolbar.setTitleTextColor(textPrimary);
+            Drawable nav = mToolbar.getNavigationIcon();
+            if (nav != null) {
+                nav.mutate().setTint(textPrimary);
+            }
+            Drawable overflow = mToolbar.getOverflowIcon();
+            if (overflow != null) {
+                overflow.mutate().setTint(textPrimary);
+            }
+        }
+        View fragRoot = findViewById(R.id.contact_editor_fragment);
+        if (fragRoot != null) {
+            fragRoot.setBackgroundColor(bg);
+        }
+        int padH = Math.round(ZeroOneContactsStyleEngine.dp(this, 14f));
+        int padV = Math.round(ZeroOneContactsStyleEngine.dp(this, 10f));
+        View accountHeader = findViewById(R.id.account_header_container);
+        if (accountHeader != null) {
+            ZeroOneContactsStyleEngine.applyCardSurface(accountHeader, 22f);
+            accountHeader.setPadding(padH, padV, padH, padV);
+            if (accountHeader.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp =
+                        (ViewGroup.MarginLayoutParams) accountHeader.getLayoutParams();
+                lp.setMarginStart(padH);
+                lp.setMarginEnd(padH);
+                lp.topMargin = padV;
+                lp.bottomMargin = padV;
+                accountHeader.setLayoutParams(lp);
+            }
+        }
+        View kindSections = findViewById(R.id.kind_section_views);
+        if (kindSections != null) {
+            ZeroOneContactsStyleEngine.applyCardSurface(kindSections, 24f);
+            kindSections.setPadding(
+                    Math.round(ZeroOneContactsStyleEngine.dp(this, 4f)),
+                    padV,
+                    Math.round(ZeroOneContactsStyleEngine.dp(this, 10f)),
+                    padV);
+            if (kindSections.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp =
+                        (ViewGroup.MarginLayoutParams) kindSections.getLayoutParams();
+                lp.setMarginStart(padH);
+                lp.setMarginEnd(padH);
+                lp.bottomMargin = padV;
+                kindSections.setLayoutParams(lp);
+            }
+        }
+        View moreFields = findViewById(R.id.more_fields);
+        if (moreFields != null) {
+            ZeroOneContactsStyleEngine.applyPillSurface(moreFields, false);
+            if (moreFields.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp =
+                        (ViewGroup.MarginLayoutParams) moreFields.getLayoutParams();
+                lp.setMarginStart(padH);
+                lp.setMarginEnd(padH);
+                lp.topMargin = Math.round(ZeroOneContactsStyleEngine.dp(this, 6f));
+                lp.bottomMargin = Math.round(ZeroOneContactsStyleEngine.dp(this, 24f));
+                moreFields.setLayoutParams(lp);
+            }
+            if (moreFields instanceof ViewGroup && ((ViewGroup) moreFields).getChildCount() > 0) {
+                View child = ((ViewGroup) moreFields).getChildAt(0);
+                if (child instanceof TextView) {
+                    TextView tv = (TextView) child;
+                    tv.setBackground(null);
+                    tv.setPadding(padH, padV, padH, padV);
+                    tv.setGravity(Gravity.CENTER);
+                    tv.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+                    tv.setTextColor(ZeroOneContactsStyleEngine.primary(this));
+                    tv.setTypeface(tv.getTypeface(), android.graphics.Typeface.BOLD);
+                }
+            }
         }
     }
 
