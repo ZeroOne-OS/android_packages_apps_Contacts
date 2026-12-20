@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_pill_synced">☁ Disegerakkan</string>
+    <string name="zo_pill_sync_paused">☁ Dijeda</string>
+    <string name="zo_account_local">Peranti Setempat</string>
+    <string name="zo_my_card_title">Kad Saya</string>
+    <string name="zo_my_card_overline">KAD SAYA · ZEROONE ID</string>
+    <string name="zo_my_card_sub_fallback">Ketik untuk berkongsi vCard QR di luar talian</string>
+    <string name="zo_search_hint">Cari nama, nombor atau nota…</string>
+    <string name="zo_fav_section_title">VIP &amp; Kegemaran</string>
+    <string name="zo_fav_section_meta">Ketik untuk Poster</string>
+    <string name="zo_chip_all">Semua</string>
+    <string name="zo_chip_favorites">★ Kegemaran</string>
+    <string name="zo_chip_google">☁ Google</string>
+    <string name="zo_chip_local">📱 Setempat</string>
+    <string name="zo_chip_duplicates">⚡ Pendua</string>
+    <string name="zo_badge_google">Google</string>
+    <string name="zo_badge_carddav">CardDAV</string>
+    <string name="zo_badge_sim">SIM</string>
+    <string name="zo_badge_local">Setempat</string>
+    <string name="zo_qr_open">QR</string>
+    <string name="zo_qr_badge">vCard 3.0 · Imbasan Luar Talian</string>
+    <string name="zo_qr_hint">Imbas dengan mana-mana kamera telefon untuk menyimpan serta-merta</string>
+    <string name="zo_qr_copy">Salin vCard</string>
+    <string name="zo_qr_share">Kongsi</string>
+    <string name="zo_copied">Disalin ke papan keratan</string>
+    <string name="zo_nav_contacts">Kenalan</string>
+    <string name="zo_nav_groups">Kumpulan</string>
+    <string name="zo_nav_manage">Urus</string>
+    <string name="zo_action_call">Panggil</string>
+    <string name="zo_action_sms">SMS</string>
+    <string name="zo_action_failed">Tidak dapat membuka apl</string>
+    <string name="zo_no_phone_number">Tiada nombor telefon yang sah</string>
+    <string name="zo_whatsapp_not_installed">WhatsApp tidak dipasang</string>
+    <string name="zo_telegram_not_installed">Telegram tidak dipasang</string>
+    <string name="zo_sim_auto">SIM: Tanya</string>
+    <string name="zo_manage_title">Baiki &amp; Urus</string>
+    <string name="zo_scanning">Mengimbas kenalan…</string>
+    <string name="zo_sync_hub_title">Hab Penyegerakan Kenalan</string>
+    <string name="zo_sync_google_active">☁ Penyegerakan Google Aktif</string>
+    <string name="zo_sync_google_paused">☁ Autosegerak Google Mati</string>
+    <string name="zo_sync_gms_sub">Penyegerakan 2 hala melalui GMS ContactsProvider</string>
+    <string name="zo_sync_carddav_active">↻ Penyegerakan CardDAV Aktif</string>
+    <string name="zo_sync_carddav_sub">Disegerakkan dengan penyedia CardDAV anda</string>
+    <string name="zo_sync_local_only">Kenalan Setempat Peranti</string>
+    <string name="zo_sync_local_sub">Tambah Google atau DAVx⁵ CardDAV dalam Akaun untuk menyegerakkan</string>
+    <string name="zo_sync_now">Segerakkan Sekarang</string>
+    <string name="zo_sync_triggered">Penyegerakan dimulakan untuk akaun yang disambungkan</string>
+    <string name="zo_sync_no_accounts">Tiada akaun awan yang boleh disegerakkan</string>
+    <string name="zo_sync_breakdown">Google: %1$d · CardDAV: %2$d · Setempat: %3$d · SIM: %4$d</string>
+    <string name="zo_sync_accounts_hint">Ketik di sini untuk membuka tetapan Penyegerakan Akaun Android →</string>
+    <string name="zo_dup_title">Penggabung Pendua Pintar</string>
+    <string name="zo_dup_none">Semua kenalan kelihatan bersih — 0 nombor pendua ditemui.</string>
+    <string name="zo_dup_found">%1$d kumpulan kenalan pendua yang berkongsi nombor telefon yang sama ditemui.</string>
+    <string name="zo_dup_merge_btn">Gabung (%1$d)</string>
+    <string name="zo_dup_clean">Bersihkan</string>
+    <string name="zo_dup_merged_toast">%1$d kumpulan pendua berjaya digabungkan</string>
+    <string name="zo_norm_title">Normalkan 08… → +62 8…</string>
+    <string name="zo_norm_none">Semua nombor mudah alih setempat sudah menggunakan format antarabangsa.</string>
+    <string name="zo_norm_found">%1$d nombor menggunakan format setempat 08… (mungkin tidak sepadan dengan WA/TG &amp; ID Pemanggil).</string>
+    <string name="zo_norm_fix_btn">Baiki (%1$d)</string>
+    <string name="zo_norm_done">Selesai</string>
+    <string name="zo_norm_fixed_toast">%1$d nombor telefon dinormalkan ke +62</string>
+    <string name="zo_backup_title">Sandaran &amp; Pemulihan .vcf 1 Ketikan</string>
+    <string name="zo_backup_desc">Eksport &amp; import vCard 3.0 di luar talian melalui Android SAF (tiada kebenaran storan diperlukan).</string>
+    <string name="zo_backup_export">Eksport .vcf</string>
+    <string name="zo_backup_import">Import .vcf</string>
+    <string name="zo_backup_exported">%1$d kenalan dieksport ke vCard</string>
+    <string name="zo_my_qr_title">Kad QR Kenalan Saya</string>
+    <string name="zo_my_qr_desc">Kod QR luar talian segera untuk berkongsi butiran kenalan anda.</string>
+    <string name="zo_appearance_title">Penampilan ZeroOne</string>
+    <string name="zo_soft_depth_title">Gaya Soft Depth</string>
+    <string name="zo_soft_depth_summary">Permukaan timbul berbayang lembut dan bukannya Material 3 Expressive yang rata</string>
+    <string name="zo_amoled_title">Hitam Tulen AMOLED</string>
+    <string name="zo_amoled_summary">Mengikut Tetapan › Tema gelap › Hitam tulen</string>
+    <string name="zo_groups_loading">Memuatkan kumpulan…</string>
+    <string name="zo_groups_create">Kumpulan baharu</string>
+    <string name="zo_groups_create_sub">Panggil, hantar mesej atau e-mel kepada beberapa kenalan sekali gus</string>
+    <string name="zo_groups_empty">Belum ada kumpulan. Buat satu untuk menghubungi beberapa kenalan sekali gus.</string>
+    <plurals name="zo_groups_count">
+        <item quantity="other">%d kumpulan</item>
+    </plurals>
+    <plurals name="zo_group_members">
+        <item quantity="other">%d kenalan</item>
+    </plurals>
+</resources>

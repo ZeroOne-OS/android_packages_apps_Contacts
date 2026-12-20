@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_pill_synced">☁ Sincronizzato</string>
+    <string name="zo_pill_sync_paused">☁ In pausa</string>
+    <string name="zo_account_local">Dispositivo locale</string>
+    <string name="zo_my_card_title">La mia scheda</string>
+    <string name="zo_my_card_overline">LA MIA SCHEDA · ZEROONE ID</string>
+    <string name="zo_my_card_sub_fallback">Tocca per condividere la vCard QR offline</string>
+    <string name="zo_search_hint">Cerca nome, numero o nota…</string>
+    <string name="zo_fav_section_title">VIP e preferiti</string>
+    <string name="zo_fav_section_meta">Tocca per il poster</string>
+    <string name="zo_chip_all">Tutti</string>
+    <string name="zo_chip_favorites">★ Preferiti</string>
+    <string name="zo_chip_google">☁ Google</string>
+    <string name="zo_chip_local">📱 Locale</string>
+    <string name="zo_chip_duplicates">⚡ Duplicati</string>
+    <string name="zo_badge_google">Google</string>
+    <string name="zo_badge_carddav">CardDAV</string>
+    <string name="zo_badge_sim">SIM</string>
+    <string name="zo_badge_local">Locale</string>
+    <string name="zo_qr_open">QR</string>
+    <string name="zo_qr_badge">vCard 3.0 · Scansione offline</string>
+    <string name="zo_qr_hint">Scansiona con la fotocamera di qualsiasi telefono per salvarlo subito</string>
+    <string name="zo_qr_copy">Copia vCard</string>
+    <string name="zo_qr_share">Condividi</string>
+    <string name="zo_copied">Copiato negli appunti</string>
+    <string name="zo_nav_contacts">Contatti</string>
+    <string name="zo_nav_groups">Gruppi</string>
+    <string name="zo_nav_manage">Gestisci</string>
+    <string name="zo_action_call">Chiama</string>
+    <string name="zo_action_sms">SMS</string>
+    <string name="zo_action_failed">Impossibile aprire l\'app</string>
+    <string name="zo_no_phone_number">Nessun numero di telefono valido</string>
+    <string name="zo_whatsapp_not_installed">WhatsApp non è installato</string>
+    <string name="zo_telegram_not_installed">Telegram non è installato</string>
+    <string name="zo_sim_auto">SIM: Chiedi</string>
+    <string name="zo_manage_title">Correggi e gestisci</string>
+    <string name="zo_scanning">Analisi dei contatti…</string>
+    <string name="zo_sync_hub_title">Centro sincronizzazione contatti</string>
+    <string name="zo_sync_google_active">☁ Sincronizzazione Google attiva</string>
+    <string name="zo_sync_google_paused">☁ Sincronizzazione automatica Google disattivata</string>
+    <string name="zo_sync_gms_sub">Sincronizzazione bidirezionale tramite GMS ContactsProvider</string>
+    <string name="zo_sync_carddav_active">↻ Sincronizzazione CardDAV attiva</string>
+    <string name="zo_sync_carddav_sub">Sincronizzato con il tuo provider CardDAV</string>
+    <string name="zo_sync_local_only">Contatti locali del dispositivo</string>
+    <string name="zo_sync_local_sub">Aggiungi Google o DAVx⁵ CardDAV in Account per sincronizzare</string>
+    <string name="zo_sync_now">Sincronizza ora</string>
+    <string name="zo_sync_triggered">Sincronizzazione avviata per gli account collegati</string>
+    <string name="zo_sync_no_accounts">Nessun account cloud sincronizzabile configurato</string>
+    <string name="zo_sync_breakdown">Google: %1$d · CardDAV: %2$d · Locale: %3$d · SIM: %4$d</string>
+    <string name="zo_sync_accounts_hint">Tocca qui per aprire la sincronizzazione account di Android →</string>
+    <string name="zo_dup_title">Unione intelligente dei duplicati</string>
+    <string name="zo_dup_none">Tutti i contatti sono puliti — 0 numeri duplicati.</string>
+    <string name="zo_dup_found">Trovati %1$d gruppi di contatti duplicati con lo stesso numero.</string>
+    <string name="zo_dup_merge_btn">Unisci (%1$d)</string>
+    <string name="zo_dup_clean">Pulisci</string>
+    <string name="zo_dup_merged_toast">%1$d gruppi duplicati uniti correttamente</string>
+    <string name="zo_norm_title">Normalizza 08… → +62 8…</string>
+    <string name="zo_norm_none">Tutti i numeri mobili locali usano già il formato internazionale.</string>
+    <string name="zo_norm_found">%1$d numeri usano il formato locale 08… (può non corrispondere su WA/TG e ID chiamante).</string>
+    <string name="zo_norm_fix_btn">Correggi (%1$d)</string>
+    <string name="zo_norm_done">Fine</string>
+    <string name="zo_norm_fixed_toast">%1$d numeri normalizzati in +62</string>
+    <string name="zo_backup_title">Backup e ripristino .vcf con un tocco</string>
+    <string name="zo_backup_desc">Esportazione e importazione vCard 3.0 offline tramite Android SAF (nessuna autorizzazione di archiviazione necessaria).</string>
+    <string name="zo_backup_export">Esporta .vcf</string>
+    <string name="zo_backup_import">Importa .vcf</string>
+    <string name="zo_backup_exported">%1$d contatti esportati in vCard</string>
+    <string name="zo_my_qr_title">La mia scheda QR del contatto</string>
+    <string name="zo_my_qr_desc">Codice QR offline istantaneo per condividere i tuoi dati di contatto.</string>
+    <string name="zo_appearance_title">Aspetto ZeroOne</string>
+    <string name="zo_soft_depth_title">Stile Soft Depth</string>
+    <string name="zo_soft_depth_summary">Superfici in rilievo e leggermente ombreggiate invece del Material 3 Expressive piatto</string>
+    <string name="zo_amoled_title">Nero puro AMOLED</string>
+    <string name="zo_amoled_summary">Segue Impostazioni › Tema scuro › Nero puro</string>
+    <string name="zo_groups_loading">Caricamento dei gruppi…</string>
+    <string name="zo_groups_create">Nuovo gruppo</string>
+    <string name="zo_groups_create_sub">Chiama, scrivi o invia email a più contatti insieme</string>
+    <string name="zo_groups_empty">Ancora nessun gruppo. Creane uno per raggiungere più contatti insieme.</string>
+    <plurals name="zo_groups_count">
+        <item quantity="one">%d gruppo</item>
+        <item quantity="other">%d gruppi</item>
+    </plurals>
+    <plurals name="zo_group_members">
+        <item quantity="one">%d contatto</item>
+        <item quantity="other">%d contatti</item>
+    </plurals>
+</resources>

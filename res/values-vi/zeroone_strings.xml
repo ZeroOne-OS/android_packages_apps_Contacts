@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_pill_synced">☁ Đã đồng bộ</string>
+    <string name="zo_pill_sync_paused">☁ Đã tạm dừng</string>
+    <string name="zo_account_local">Thiết bị cục bộ</string>
+    <string name="zo_my_card_title">Thẻ của tôi</string>
+    <string name="zo_my_card_overline">THẺ CỦA TÔI · ZEROONE ID</string>
+    <string name="zo_my_card_sub_fallback">Nhấn để chia sẻ vCard QR ngoại tuyến</string>
+    <string name="zo_search_hint">Tìm tên, số hoặc ghi chú…</string>
+    <string name="zo_fav_section_title">VIP &amp; Yêu thích</string>
+    <string name="zo_fav_section_meta">Nhấn để xem áp phích</string>
+    <string name="zo_chip_all">Tất cả</string>
+    <string name="zo_chip_favorites">★ Yêu thích</string>
+    <string name="zo_chip_google">☁ Google</string>
+    <string name="zo_chip_local">📱 Cục bộ</string>
+    <string name="zo_chip_duplicates">⚡ Trùng lặp</string>
+    <string name="zo_badge_google">Google</string>
+    <string name="zo_badge_carddav">CardDAV</string>
+    <string name="zo_badge_sim">SIM</string>
+    <string name="zo_badge_local">Cục bộ</string>
+    <string name="zo_qr_open">QR</string>
+    <string name="zo_qr_badge">vCard 3.0 · Quét ngoại tuyến</string>
+    <string name="zo_qr_hint">Quét bằng camera của bất kỳ điện thoại nào để lưu ngay</string>
+    <string name="zo_qr_copy">Sao chép vCard</string>
+    <string name="zo_qr_share">Chia sẻ</string>
+    <string name="zo_copied">Đã sao chép vào bảng nhớ tạm</string>
+    <string name="zo_nav_contacts">Danh bạ</string>
+    <string name="zo_nav_groups">Nhóm</string>
+    <string name="zo_nav_manage">Quản lý</string>
+    <string name="zo_action_call">Gọi</string>
+    <string name="zo_action_sms">SMS</string>
+    <string name="zo_action_failed">Không thể mở ứng dụng</string>
+    <string name="zo_no_phone_number">Không có số điện thoại hợp lệ</string>
+    <string name="zo_whatsapp_not_installed">Chưa cài WhatsApp</string>
+    <string name="zo_telegram_not_installed">Chưa cài Telegram</string>
+    <string name="zo_sim_auto">SIM: Luôn hỏi</string>
+    <string name="zo_manage_title">Sửa &amp; Quản lý</string>
+    <string name="zo_scanning">Đang quét danh bạ…</string>
+    <string name="zo_sync_hub_title">Trung tâm đồng bộ danh bạ</string>
+    <string name="zo_sync_google_active">☁ Đồng bộ Google đang bật</string>
+    <string name="zo_sync_google_paused">☁ Tự động đồng bộ Google đang tắt</string>
+    <string name="zo_sync_gms_sub">Đồng bộ 2 chiều qua GMS ContactsProvider</string>
+    <string name="zo_sync_carddav_active">↻ Đồng bộ CardDAV đang bật</string>
+    <string name="zo_sync_carddav_sub">Đã đồng bộ với nhà cung cấp CardDAV của bạn</string>
+    <string name="zo_sync_local_only">Danh bạ cục bộ trên thiết bị</string>
+    <string name="zo_sync_local_sub">Thêm Google hoặc DAVx⁵ CardDAV trong Tài khoản để đồng bộ</string>
+    <string name="zo_sync_now">Đồng bộ ngay</string>
+    <string name="zo_sync_triggered">Đã bắt đầu đồng bộ các tài khoản đã kết nối</string>
+    <string name="zo_sync_no_accounts">Chưa có tài khoản đám mây nào để đồng bộ</string>
+    <string name="zo_sync_breakdown">Google: %1$d · CardDAV: %2$d · Cục bộ: %3$d · SIM: %4$d</string>
+    <string name="zo_sync_accounts_hint">Nhấn vào đây để mở cài đặt đồng bộ tài khoản Android →</string>
+    <string name="zo_dup_title">Gộp liên hệ trùng thông minh</string>
+    <string name="zo_dup_none">Danh bạ gọn gàng — không có số trùng nào.</string>
+    <string name="zo_dup_found">Tìm thấy %1$d nhóm liên hệ trùng có cùng số điện thoại.</string>
+    <string name="zo_dup_merge_btn">Gộp (%1$d)</string>
+    <string name="zo_dup_clean">Dọn</string>
+    <string name="zo_dup_merged_toast">Đã gộp %1$d nhóm trùng lặp</string>
+    <string name="zo_norm_title">Chuẩn hóa 08… → +62 8…</string>
+    <string name="zo_norm_none">Tất cả số di động trong nước đã dùng định dạng quốc tế.</string>
+    <string name="zo_norm_found">%1$d số dùng định dạng trong nước 08… (có thể không khớp với WA/TG và hiển thị người gọi).</string>
+    <string name="zo_norm_fix_btn">Sửa (%1$d)</string>
+    <string name="zo_norm_done">Xong</string>
+    <string name="zo_norm_fixed_toast">Đã chuẩn hóa %1$d số điện thoại sang +62</string>
+    <string name="zo_backup_title">Sao lưu &amp; khôi phục .vcf bằng 1 lần nhấn</string>
+    <string name="zo_backup_desc">Xuất &amp; nhập vCard 3.0 ngoại tuyến qua Android SAF (không cần quyền bộ nhớ).</string>
+    <string name="zo_backup_export">Xuất .vcf</string>
+    <string name="zo_backup_import">Nhập .vcf</string>
+    <string name="zo_backup_exported">Đã xuất %1$d liên hệ sang vCard</string>
+    <string name="zo_my_qr_title">Thẻ QR liên hệ của tôi</string>
+    <string name="zo_my_qr_desc">Mã QR ngoại tuyến tức thì để chia sẻ thông tin liên hệ của bạn.</string>
+    <string name="zo_appearance_title">Giao diện ZeroOne</string>
+    <string name="zo_soft_depth_title">Kiểu Soft Depth</string>
+    <string name="zo_soft_depth_summary">Bề mặt nổi, đổ bóng nhẹ thay cho Material 3 Expressive phẳng</string>
+    <string name="zo_amoled_title">Đen tuyền AMOLED</string>
+    <string name="zo_amoled_summary">Theo Cài đặt › Giao diện tối › Đen tuyền</string>
+    <string name="zo_groups_loading">Đang tải nhóm…</string>
+    <string name="zo_groups_create">Nhóm mới</string>
+    <string name="zo_groups_create_sub">Gọi, nhắn tin hoặc gửi email cho nhiều liên hệ cùng lúc</string>
+    <string name="zo_groups_empty">Chưa có nhóm nào. Tạo một nhóm để liên lạc với nhiều người cùng lúc.</string>
+    <plurals name="zo_groups_count">
+        <item quantity="other">%d nhóm</item>
+    </plurals>
+    <plurals name="zo_group_members">
+        <item quantity="other">%d liên hệ</item>
+    </plurals>
+</resources>

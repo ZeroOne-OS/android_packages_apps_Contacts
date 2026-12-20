@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+  SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <string name="zo_style_expressive">Material 3 Expressive</string>
+    <string name="zo_style_soft_depth">Soft Depth UI</string>
+    <string name="zo_pill_synced">☁ Senkronize</string>
+    <string name="zo_pill_sync_paused">☁ Duraklatıldı</string>
+    <string name="zo_account_local">Yerel cihaz</string>
+    <string name="zo_my_card_title">Kartım</string>
+    <string name="zo_my_card_overline">KARTIM · ZEROONE ID</string>
+    <string name="zo_my_card_sub_fallback">Çevrimdışı QR vCard paylaşmak için dokun</string>
+    <string name="zo_search_hint">Ad, numara veya not ara…</string>
+    <string name="zo_fav_section_title">VIP ve favoriler</string>
+    <string name="zo_fav_section_meta">Poster için dokun</string>
+    <string name="zo_chip_all">Tümü</string>
+    <string name="zo_chip_favorites">★ Favoriler</string>
+    <string name="zo_chip_google">☁ Google</string>
+    <string name="zo_chip_local">📱 Yerel</string>
+    <string name="zo_chip_duplicates">⚡ Kopyalar</string>
+    <string name="zo_badge_google">Google</string>
+    <string name="zo_badge_carddav">CardDAV</string>
+    <string name="zo_badge_sim">SIM</string>
+    <string name="zo_badge_local">Yerel</string>
+    <string name="zo_qr_open">QR</string>
+    <string name="zo_qr_badge">vCard 3.0 · Çevrimdışı tarama</string>
+    <string name="zo_qr_hint">Anında kaydetmek için herhangi bir telefon kamerasıyla tara</string>
+    <string name="zo_qr_copy">vCard\'ı kopyala</string>
+    <string name="zo_qr_share">Paylaş</string>
+    <string name="zo_copied">Panoya kopyalandı</string>
+    <string name="zo_nav_contacts">Kişiler</string>
+    <string name="zo_nav_groups">Gruplar</string>
+    <string name="zo_nav_manage">Yönet</string>
+    <string name="zo_action_call">Ara</string>
+    <string name="zo_action_sms">SMS</string>
+    <string name="zo_action_failed">Uygulama açılamadı</string>
+    <string name="zo_no_phone_number">Geçerli telefon numarası yok</string>
+    <string name="zo_whatsapp_not_installed">WhatsApp yüklü değil</string>
+    <string name="zo_telegram_not_installed">Telegram yüklü değil</string>
+    <string name="zo_sim_auto">SIM: Sor</string>
+    <string name="zo_manage_title">Düzelt ve yönet</string>
+    <string name="zo_scanning">Kişiler taranıyor…</string>
+    <string name="zo_sync_hub_title">Kişi senkronizasyon merkezi</string>
+    <string name="zo_sync_google_active">☁ Google senkronizasyonu etkin</string>
+    <string name="zo_sync_google_paused">☁ Google otomatik senkronizasyonu kapalı</string>
+    <string name="zo_sync_gms_sub">GMS ContactsProvider ile çift yönlü senkronizasyon</string>
+    <string name="zo_sync_carddav_active">↻ CardDAV senkronizasyonu etkin</string>
+    <string name="zo_sync_carddav_sub">CardDAV sağlayıcınla senkronize edildi</string>
+    <string name="zo_sync_local_only">Cihazdaki yerel kişiler</string>
+    <string name="zo_sync_local_sub">Senkronize etmek için Hesaplar\'dan Google veya DAVx⁵ CardDAV ekle</string>
+    <string name="zo_sync_now">Şimdi senkronize et</string>
+    <string name="zo_sync_triggered">Bağlı hesaplar için senkronizasyon başlatıldı</string>
+    <string name="zo_sync_no_accounts">Senkronize edilebilir bulut hesabı yok</string>
+    <string name="zo_sync_breakdown">Google: %1$d · CardDAV: %2$d · Yerel: %3$d · SIM: %4$d</string>
+    <string name="zo_sync_accounts_hint">Android hesap senkronizasyonu ayarlarını açmak için buraya dokun →</string>
+    <string name="zo_dup_title">Akıllı kopya birleştirici</string>
+    <string name="zo_dup_none">Tüm kişiler temiz — kopya numara bulunamadı.</string>
+    <string name="zo_dup_found">Aynı numarayı paylaşan %1$d kopya kişi grubu bulundu.</string>
+    <string name="zo_dup_merge_btn">Birleştir (%1$d)</string>
+    <string name="zo_dup_clean">Temizle</string>
+    <string name="zo_dup_merged_toast">%1$d kopya grup birleştirildi</string>
+    <string name="zo_norm_title">08… → +62 8… biçimine getir</string>
+    <string name="zo_norm_none">Tüm yerel cep numaraları zaten uluslararası biçimde.</string>
+    <string name="zo_norm_found">%1$d numara yerel 08… biçiminde (WA/TG ve arayan kimliğinde eşleşmeyebilir).</string>
+    <string name="zo_norm_fix_btn">Düzelt (%1$d)</string>
+    <string name="zo_norm_done">Bitti</string>
+    <string name="zo_norm_fixed_toast">%1$d telefon numarası +62 biçimine getirildi</string>
+    <string name="zo_backup_title">Tek dokunuşla .vcf yedekleme ve geri yükleme</string>
+    <string name="zo_backup_desc">Android SAF ile çevrimdışı vCard 3.0 dışa ve içe aktarma (depolama izni gerekmez).</string>
+    <string name="zo_backup_export">.vcf dışa aktar</string>
+    <string name="zo_backup_import">.vcf içe aktar</string>
+    <string name="zo_backup_exported">%1$d kişi vCard olarak dışa aktarıldı</string>
+    <string name="zo_my_qr_title">Kişi QR kartım</string>
+    <string name="zo_my_qr_desc">Kişi bilgilerini paylaşmak için anında çevrimdışı QR kodu.</string>
+    <string name="zo_appearance_title">ZeroOne görünümü</string>
+    <string name="zo_soft_depth_title">Soft Depth stili</string>
+    <string name="zo_soft_depth_summary">Düz Material 3 Expressive yerine kabartmalı, yumuşak gölgeli yüzeyler</string>
+    <string name="zo_amoled_title">AMOLED saf siyah</string>
+    <string name="zo_amoled_summary">Ayarlar › Koyu tema › Saf siyah ayarını izler</string>
+    <string name="zo_groups_loading">Gruplar yükleniyor…</string>
+    <string name="zo_groups_create">Yeni grup</string>
+    <string name="zo_groups_create_sub">Birden fazla kişiyi aynı anda ara, mesaj veya e-posta gönder</string>
+    <string name="zo_groups_empty">Henüz grup yok. Birden fazla kişiye aynı anda ulaşmak için bir grup oluştur.</string>
+    <plurals name="zo_groups_count">
+        <item quantity="one">%d grup</item>
+        <item quantity="other">%d grup</item>
+    </plurals>
+    <plurals name="zo_group_members">
+        <item quantity="one">%d kişi</item>
+        <item quantity="other">%d kişi</item>
+    </plurals>
+</resources>
