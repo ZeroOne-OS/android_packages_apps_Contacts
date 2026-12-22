@@ -32,6 +32,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.preference.Preference;
 import android.preference.PreferenceFragment;
+import android.preference.SwitchPreference;
+import com.android.contacts.zeroone.ZeroOneContactsPrefs;
 import android.provider.BlockedNumberContract;
 import android.provider.ContactsContract.Contacts;
 import android.provider.ContactsContract.DisplayNameSources;
@@ -232,6 +234,15 @@ public class DisplayOptionsPreferenceFragment extends PreferenceFragment
 
         final Preference accountsPreference = findPreference(KEY_ACCOUNTS);
         accountsPreference.setOnPreferenceClickListener(this);
+
+        final SwitchPreference softDepth = (SwitchPreference) findPreference("zo_soft_depth");
+        softDepth.setChecked(ZeroOneContactsPrefs.isSoftDepth(getActivity()));
+        softDepth.setOnPreferenceChangeListener((preference, on) -> {
+            ZeroOneContactsPrefs.setUiStyle(getActivity(), (Boolean) on
+                    ? ZeroOneContactsPrefs.STYLE_SOFT_DEPTH
+                    : ZeroOneContactsPrefs.STYLE_EXPRESSIVE);
+            return true;
+        });
 
         final Preference importPreference = findPreference(KEY_IMPORT);
         importPreference.setOnPreferenceClickListener(this);

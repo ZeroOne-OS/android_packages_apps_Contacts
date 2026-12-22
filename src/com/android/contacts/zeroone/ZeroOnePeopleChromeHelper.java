@@ -6,102 +6,84 @@
 package com.android.contacts.zeroone;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.os.Handler;
-import android.os.Looper;
+import android.graphics.Color;
 import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AbsListView;
-import android.widget.ImageButton;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
-
-import androidx.appcompat.widget.Toolbar;
 
 import com.android.contacts.R;
 
+import org.zeroone.support.appstyle.ZeroOneDock;
+import org.zeroone.support.appstyle.ZeroOneDockInsets;
+import org.zeroone.support.appstyle.ZeroOnePalette;
+import org.zeroone.support.appstyle.ZeroOneUi;
+
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
- * Manages ZeroOne Contacts 2.0 live chrome in PeopleActivity:
- * - Editorial toolbar colors + 1-tap Style Switcher (M3 Expressive <-> Soft Depth) + Sync pill
- * - Search trigger pill + Smart filter chips (All | Favorites | Google | Local | Duplicates)
- * - My Card banner with squircle initials avatar & instant offline QR vCard button
- * - VIP & Favorites horizontal orbit strip
- * - Floating pill bottom navigation dock (Contacts | Groups | Manage) + detached squircle FAB
+ * What is around the lists of the main screen: the header, the bar with the pages, and the bar with
+ * what can be done with chosen contacts. The header covers the toolbar, which is only seen while
+ * searching and inside a group.
  */
 public final class ZeroOnePeopleChromeHelper {
+
+    public static final int PAGE_CONTACTS = 0;
+    public static final int PAGE_GROUPS = 1;
+    public static final int PAGE_TIDY = 2;
 
     public static final int FILTER_ALL = 0;
     public static final int FILTER_FAVORITES = 1;
     public static final int FILTER_GOOGLE = 2;
     public static final int FILTER_LOCAL = 3;
 
+    private static final int MENU_SETTINGS = 100;
+
     public interface NavigationCallbacks {
-        void onSelectContactsTab();
-        void onSelectGroupsTab();
-        void onSearchPillClicked();
-        void onFilterChipSelected(int filterKind);
-        void onStyleChanged();
+        void onPageSelected(int page);
+        void onSearchClicked();
+        void onFilterSelected(int filterKind);
+        void onNewContact();
+        void onNewGroup();
+        void onSettings();
+        /** The details of the contacts were read again, so the rows can show them. */
+        void onDetailsLoaded();
+        void onSelectionClosed();
+        void onShareSelected();
+        void onGroupSelected();
+        void onMergeSelected();
+        void onDeleteSelected();
         /** The all-contacts list, or null while its fragment has no view. */
         ListView getContactsListView();
     }
 
     private final Activity mActivity;
     private final NavigationCallbacks mCallbacks;
-    private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
-    private final Handler mMain = new Handler(Looper.getMainLooper());
 
-    private View mToolbarFrame;
-    private Toolbar mToolbar;
-    private TextView mSyncPill;
+    private LinearLayout mHeader;
+    private FrameLayout mBottom;
+    private LinearLayout mDockRow;
+    private ZeroOneDock mDock;
+    private LinearLayout mSelectBar;
 
-    private View mSearchPill;
-    private ImageView mSearchIcon;
-    private TextView mSearchHintText;
+    private int mPage = PAGE_CONTACTS;
+    private int mFilter = FILTER_ALL;
+    private boolean mVisible = true;
+    private int mSelected = -1;
 
-    private View mFilterChipsScroll;
-    private TextView mChipAll;
-    private TextView mChipFavorites;
-    private TextView mChipGoogle;
-    private TextView mChipLocal;
-    private TextView mChipDuplicates;
-
-    private View mMyCardBanner;
-    private TextView mMyCardAvatar;
-    private TextView mMyCardOverline;
-    private TextView mMyCardName;
-    private TextView mMyCardSub;
-    private TextView mMyCardQrBtn;
-
-    private View mFavoritesSection;
-    private TextView mFavSectionLabel;
-    private TextView mFavSectionMeta;
-    private LinearLayout mFavoritesStrip;
-
-    private View mDockCapsule;
-    private TextView mNavContacts;
-    private TextView mNavGroups;
-    private TextView mNavManage;
-
-    private View mFabContainer;
-    private ImageButton mFabButton;
-
-    private ZeroOneContactTools.MyCardInfo mCachedMyCard;
-    private int mActiveTab = 0; // 0 = Contacts, 1 = Groups
-    private int mActiveFilter = FILTER_ALL;
-    private boolean mChromeVisible = true;
-    private boolean mHasFavorites = false;
-    // My Card and the favorites strip are moved into the contact list as a header view, so
-    // they scroll away with the list instead of pinning half the screen above it.
+    // The favorites scroll away with the list, so they are a header of it.
     private LinearLayout mListHeader;
     private ListView mListHeaderHost;
+    private List<ZeroOneContactsDirectoryCache.FavoriteItem> mFavorites;
 
     public ZeroOnePeopleChromeHelper(Activity activity, NavigationCallbacks callbacks) {
         mActivity = activity;
@@ -109,407 +91,286 @@ public final class ZeroOnePeopleChromeHelper {
     }
 
     public void attach() {
-        mToolbarFrame = mActivity.findViewById(R.id.toolbar_frame);
-        mToolbar = mActivity.findViewById(R.id.toolbar);
-        mSyncPill = mActivity.findViewById(R.id.zo_sync_pill);
+        FrameLayout toolbarFrame = mActivity.findViewById(R.id.toolbar_frame);
+        mHeader = new LinearLayout(mActivity);
+        mHeader.setGravity(Gravity.CENTER_VERTICAL);
+        mHeader.setPadding(dp(14f), 0, dp(14f), 0);
+        // Taps must not reach the toolbar under it
+        mHeader.setClickable(true);
+        toolbarFrame.addView(mHeader, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        mSearchPill = mActivity.findViewById(R.id.zo_search_pill);
-        mSearchIcon = mActivity.findViewById(R.id.zo_search_icon);
-        mSearchHintText = mActivity.findViewById(R.id.zo_search_hint_text);
+        mBottom = mActivity.findViewById(R.id.zo_bottom);
+        mDockRow = new LinearLayout(mActivity);
+        mDockRow.setGravity(Gravity.CENTER_VERTICAL);
+        mDock = new ZeroOneDock(mActivity);
+        mDock.addPage(R.drawable.ic_zo_people, mActivity.getString(R.string.zo_nav_contacts));
+        mDock.addPage(R.drawable.ic_zo_groups, mActivity.getString(R.string.zo_nav_groups));
+        mDock.addPage(R.drawable.ic_zo_tidy, mActivity.getString(R.string.zo_nav_tidy));
+        mDock.setListener(this::openPage);
+        LinearLayout.LayoutParams dockParams = new LinearLayout.LayoutParams(0, dp(64f), 1f);
+        dockParams.setMarginEnd(dp(10f));
+        mDockRow.addView(mDock, dockParams);
+        ImageView add = ZeroOneUi.iconButton(mActivity, R.drawable.ic_zo_person_add,
+                mActivity.getString(R.string.zo_new_contact), Color.TRANSPARENT,
+                ZeroOnePalette.onPrimary(mActivity));
+        add.setBackground(ZeroOneUi.pressable(
+                mActivity, ZeroOnePalette.primary(mActivity), 22f));
+        add.setElevation(dp(5f));
+        add.setOnClickListener(v -> mCallbacks.onNewContact());
+        mDockRow.addView(add, new LinearLayout.LayoutParams(dp(64f), dp(64f)));
+        mBottom.addView(mDockRow);
 
-        mFilterChipsScroll = mActivity.findViewById(R.id.zo_filter_chips_scroll);
-        mChipAll = mActivity.findViewById(R.id.zo_chip_all);
-        mChipFavorites = mActivity.findViewById(R.id.zo_chip_favorites);
-        mChipGoogle = mActivity.findViewById(R.id.zo_chip_google);
-        mChipLocal = mActivity.findViewById(R.id.zo_chip_local);
-        mChipDuplicates = mActivity.findViewById(R.id.zo_chip_duplicates);
+        mSelectBar = new LinearLayout(mActivity);
+        mSelectBar.setPadding(dp(5f), dp(4f), dp(5f), dp(4f));
+        mSelectBar.setElevation(dp(5f));
+        mSelectBar.setClickable(true);
+        mBottom.addView(mSelectBar);
 
-        mMyCardBanner = mActivity.findViewById(R.id.zo_my_card_banner);
-        mMyCardAvatar = mActivity.findViewById(R.id.zo_my_card_avatar);
-        mMyCardOverline = mActivity.findViewById(R.id.zo_my_card_overline);
-        mMyCardName = mActivity.findViewById(R.id.zo_my_card_name);
-        mMyCardSub = mActivity.findViewById(R.id.zo_my_card_sub);
-        mMyCardQrBtn = mActivity.findViewById(R.id.zo_my_card_qr_btn);
-
-        mFavoritesSection = mActivity.findViewById(R.id.zo_favorites_section);
-        mFavSectionLabel = mActivity.findViewById(R.id.zo_fav_section_label);
-        mFavSectionMeta = mActivity.findViewById(R.id.zo_fav_section_meta);
-        mFavoritesStrip = mActivity.findViewById(R.id.zo_favorites_strip);
-
-        mDockCapsule = mActivity.findViewById(R.id.zo_bottom_dock_capsule);
-        mNavContacts = mActivity.findViewById(R.id.zo_nav_contacts);
-        mNavGroups = mActivity.findViewById(R.id.zo_nav_groups);
-        mNavManage = mActivity.findViewById(R.id.zo_nav_manage);
-
-        mFabContainer = mActivity.findViewById(R.id.floating_action_button_container);
-        mFabButton = mActivity.findViewById(R.id.floating_action_button);
-
-        if (mSyncPill != null) {
-            mSyncPill.setOnClickListener(v -> openManageHub());
-        }
-        if (mSearchPill != null) {
-            mSearchPill.setOnClickListener(v -> {
-                if (mCallbacks != null) mCallbacks.onSearchPillClicked();
-            });
-        }
-        bindFilterChip(mChipAll, FILTER_ALL);
-        bindFilterChip(mChipFavorites, FILTER_FAVORITES);
-        bindFilterChip(mChipGoogle, FILTER_GOOGLE);
-        bindFilterChip(mChipLocal, FILTER_LOCAL);
-        if (mChipDuplicates != null) {
-            mChipDuplicates.setOnClickListener(v -> openManageHub());
-        }
-
-        if (mMyCardQrBtn != null) {
-            mMyCardQrBtn.setOnClickListener(v -> openMyQr());
-        }
-        if (mMyCardBanner != null) {
-            mMyCardBanner.setOnClickListener(v -> openMyQr());
-        }
-        if (mNavContacts != null) {
-            mNavContacts.setOnClickListener(v -> {
-                mActiveTab = 0;
-                mActiveFilter = FILTER_ALL;
-                updateNavState();
-                updateFilterChipStyles();
-                updateTopSectionsVisibility();
-                if (mCallbacks != null) mCallbacks.onSelectContactsTab();
-                mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
-            });
-        }
-        if (mNavGroups != null) {
-            mNavGroups.setOnClickListener(v -> {
-                mActiveTab = 1;
-                updateNavState();
-                updateTopSectionsVisibility();
-                if (mCallbacks != null) mCallbacks.onSelectGroupsTab();
-            });
-        }
-        if (mNavManage != null) {
-            mNavManage.setOnClickListener(v -> openManageHub());
-        }
-
+        ZeroOneDockInsets.keepClearOfDock(
+                mActivity.findViewById(R.id.contacts_list_container), mBottom, 0, 12f);
         applySurfaces();
-        refreshHeaderData();
-
+        refreshDetails();
         mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
-
-        // Clear the floating dock by its real height (incl. the nav bar), not a fixed 96dp.
-        org.zeroone.support.appstyle.ZeroOneDockInsets.keepClearOfDock(
-                mActivity.findViewById(R.id.contacts_list_container), mDockCapsule, 0, 12f);
-    }
-
-    private void moveHeaderIntoList() {
-        // Ask for the all-contacts list explicitly: contacts_list_container is reused by the
-        // group members fragment, which has its own android.R.id.list.
-        ListView list = mCallbacks != null ? mCallbacks.getContactsListView() : null;
-        if (list == null || list == mListHeaderHost) return;
-
-        // A new list (the fragment view was recreated, e.g. after the Groups tab) gets a fresh
-        // container: the old one may still be a child of the dead list, so only the cards move.
-        if (mListHeaderHost != null) {
-            mListHeaderHost.removeHeaderView(mListHeader);
-        }
-        mListHeader = new LinearLayout(mActivity);
-        mListHeader.setOrientation(LinearLayout.VERTICAL);
-        mListHeader.setLayoutParams(new AbsListView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        reparentIntoHeader(mMyCardBanner);
-        reparentIntoHeader(mFavoritesSection);
-        list.addHeaderView(mListHeader, null, false);
-        mListHeaderHost = list;
-    }
-
-    private void reparentIntoHeader(View child) {
-        if (child == null || !(child.getParent() instanceof ViewGroup)) return;
-        ViewGroup.LayoutParams lp = child.getLayoutParams();
-        ((ViewGroup) child.getParent()).removeView(child);
-        mListHeader.addView(child, lp);
-    }
-
-    private void bindFilterChip(TextView chip, int filterKind) {
-        if (chip == null) return;
-        chip.setOnClickListener(v -> {
-            mActiveFilter = filterKind;
-            updateFilterChipStyles();
-            updateTopSectionsVisibility();
-            if (mCallbacks != null) {
-                mCallbacks.onFilterChipSelected(filterKind);
-            }
-        });
     }
 
     public void onResume() {
         moveHeaderIntoList();
         applySurfaces();
-        refreshHeaderData();
+        refreshDetails();
     }
 
-    public void onDestroy() {
-        mExecutor.shutdownNow();
+    // Pages
+
+    public int getPage() {
+        return mPage;
     }
 
-    public int getActiveTab() {
-        return mActiveTab;
+    /** Shows a page as the open one, without telling the owner. */
+    public void setPage(int page) {
+        mPage = page;
+        if (page == PAGE_CONTACTS) {
+            mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
+        }
+        render();
     }
 
-    public void setActiveTab(int tab) {
-        mActiveTab = tab;
-        if (tab == 0) mActivity.getWindow().getDecorView().post(this::moveHeaderIntoList);
-        updateNavState();
-        updateTopSectionsVisibility();
+    private void openPage(int page) {
+        if (page == PAGE_CONTACTS) mFilter = FILTER_ALL;
+        setPage(page);
+        mCallbacks.onPageSelected(page);
     }
 
-    /** Whether the header and the floating dock are shown (not in search or selection). */
-    public boolean isChromeVisible() {
-        return mChromeVisible && mDockCapsule != null
-                && mDockCapsule.getVisibility() == View.VISIBLE;
+    public void resetFilter() {
+        mFilter = FILTER_ALL;
+        render();
     }
 
-    /** Whether the filter chips are shown (Contacts page), so a swipe can move between them. */
-    public boolean canSwipeFilters() {
-        return isChromeVisible() && mActiveTab == 0 && mFilterChipsScroll != null
-                && mFilterChipsScroll.getVisibility() == View.VISIBLE;
+    public boolean isFiltered() {
+        return mFilter != FILTER_ALL;
     }
 
-    /**
-     * Selects the filter chip next to the current one (All, Favorites, Google, Local), as if it
-     * was tapped. Duplicates opens another screen and is skipped, as are hidden chips.
-     *
-     * @param direction +1 for the next chip, -1 for the previous one
-     * @return whether the filter changed
-     */
-    public boolean selectAdjacentFilter(int direction) {
-        if ((direction != 1 && direction != -1) || !canSwipeFilters()) {
-            return false;
-        }
-        TextView[] chips = {mChipAll, mChipFavorites, mChipGoogle, mChipLocal};
-        int[] filters = {FILTER_ALL, FILTER_FAVORITES, FILTER_GOOGLE, FILTER_LOCAL};
-        java.util.List<Integer> shown = new java.util.ArrayList<>();
-        int current = -1;
-        for (int i = 0; i < chips.length; i++) {
-            if (chips[i] == null || chips[i].getVisibility() != View.VISIBLE) continue;
-            if (filters[i] == mActiveFilter) current = shown.size();
-            shown.add(i);
-        }
-        if (current < 0) return false;
-        int target = current + direction;
-        if (target < 0 || target >= shown.size()) return false;
-        TextView chip = chips[shown.get(target)];
-        if (!chip.performClick()) return false;
-        // Keep the new chip in view when the row is wider than the screen.
-        if (mFilterChipsScroll instanceof android.widget.HorizontalScrollView) {
-            android.widget.HorizontalScrollView row =
-                    (android.widget.HorizontalScrollView) mFilterChipsScroll;
-            row.post(() -> {
-                View parent = (View) chip.getParent();
-                int left = chip.getLeft() + (parent != null ? parent.getLeft() : 0);
-                row.smoothScrollTo(Math.max(0, left - row.getPaddingStart()), 0);
-            });
-        }
-        return true;
+    /** Hides everything around the list, for a search and for the inside of a group. */
+    public void setVisible(boolean visible) {
+        if (mVisible == visible) return;
+        mVisible = visible;
+        render();
     }
 
-    public void setChromeVisible(boolean visible) {
-        mChromeVisible = visible;
-        updateTopSectionsVisibility();
-        if (mDockCapsule != null) {
-            mDockCapsule.setVisibility(visible ? View.VISIBLE : View.GONE);
-        }
+    /** @param count how many contacts are chosen, or -1 when none are being chosen */
+    public void setSelected(int count) {
+        if (mSelected == count) return;
+        mSelected = count;
+        render();
     }
 
-    private void updateTopSectionsVisibility() {
-        boolean showDirectory = mChromeVisible && mActiveTab == 0;
-        int dirVis = showDirectory ? View.VISIBLE : View.GONE;
-        if (mSearchPill != null) mSearchPill.setVisibility(dirVis);
-        if (mFilterChipsScroll != null) mFilterChipsScroll.setVisibility(dirVis);
-        if (mMyCardBanner != null) {
-            mMyCardBanner.setVisibility(
-                    (showDirectory && mActiveFilter == FILTER_ALL)
-                            ? View.VISIBLE : View.GONE);
-        }
-        if (mFavoritesSection != null) {
-            mFavoritesSection.setVisibility(
-                    (showDirectory && mActiveFilter == FILTER_ALL && mHasFavorites)
-                            ? View.VISIBLE : View.GONE);
-        }
+    public boolean isSelecting() {
+        return mSelected >= 0;
     }
 
-    public void applySurfaces() {
-        ZeroOneContactsStyleEngine.applyActivityChrome(mActivity);
-        int bg = ZeroOneContactsStyleEngine.windowBg(mActivity);
-
-        View contentFrame = mActivity.findViewById(R.id.content_frame);
-        if (contentFrame != null) contentFrame.setBackgroundColor(bg);
-        View root = mActivity.findViewById(R.id.root);
-        if (root != null) root.setBackgroundColor(bg);
-        if (mToolbarFrame != null) mToolbarFrame.setBackgroundColor(bg);
-        // The list fragment's root draws ?attr/contact_browser_background (neutral1_900), which
-        // showed as a grey band behind the cards under AMOLED black.
-        View listLayout = mActivity.findViewById(R.id.pinned_header_list_layout);
-        if (listLayout != null) listLayout.setBackgroundColor(bg);
-        if (mToolbar != null) {
-            mToolbar.setTitleTextColor(ZeroOneContactsStyleEngine.textPrimary(mActivity));
-        }
-
-        if (mSyncPill != null) {
-            ZeroOneContactsStyleEngine.applyPillSurface(mSyncPill, false);
-            mSyncPill.setTextColor(ZeroOneContactsStyleEngine.successText(mActivity));
-        }
-
-        if (mSearchPill != null) {
-            mSearchPill.setBackground(ZeroOneContactsStyleEngine.createSearchPillDrawable(mActivity));
-            mSearchPill.setElevation(ZeroOneContactsStyleEngine.isSoftDepth(mActivity)
-                    ? ZeroOneContactsStyleEngine.dp(mActivity, 2.5f) : 0f);
-        }
-        if (mSearchIcon != null) {
-            mSearchIcon.setImageTintList(
-                    ColorStateList.valueOf(ZeroOneContactsStyleEngine.textSecondary(mActivity)));
-        }
-        if (mSearchHintText != null) {
-            mSearchHintText.setTextColor(ZeroOneContactsStyleEngine.textSecondary(mActivity));
-        }
-
-        updateFilterChipStyles();
-
-        if (mMyCardBanner != null) {
-            ZeroOneContactsStyleEngine.applyHeroSurface(mMyCardBanner, 24f);
-            int onHero = ZeroOneContactsStyleEngine.onPrimaryContainer(mActivity);
-            if (mMyCardOverline != null) mMyCardOverline.setTextColor(onHero);
-            if (mMyCardName != null) mMyCardName.setTextColor(onHero);
-            if (mMyCardSub != null) mMyCardSub.setTextColor(onHero);
-        }
-        if (mMyCardAvatar != null) {
-            ZeroOneContactsStyleEngine.applyAccentTile(
-                    mMyCardAvatar, ZeroOneContactsStyleEngine.primary(mActivity), 16f);
-            mMyCardAvatar.setTextColor(ZeroOneContactsStyleEngine.onPrimary(mActivity));
-        }
-        if (mMyCardQrBtn != null) {
-            ZeroOneContactsStyleEngine.applyAccentTile(
-                    mMyCardQrBtn, ZeroOneContactsStyleEngine.primary(mActivity), 16f);
-            mMyCardQrBtn.setTextColor(ZeroOneContactsStyleEngine.onPrimary(mActivity));
-        }
-
-        if (mFavSectionLabel != null) {
-            mFavSectionLabel.setTextColor(ZeroOneContactsStyleEngine.primary(mActivity));
-        }
-        if (mFavSectionMeta != null) {
-            mFavSectionMeta.setTextColor(ZeroOneContactsStyleEngine.textSecondary(mActivity));
-        }
-
-        if (mDockCapsule != null) {
-            ZeroOneContactsStyleEngine.applyDockCapsule(mDockCapsule);
-        }
-        updateNavState();
-
-        if (mFabContainer != null) {
-            ZeroOneContactsStyleEngine.applyFabSurface(mFabContainer);
-        }
-        if (mFabButton != null) {
-            mFabButton.setColorFilter(ZeroOneContactsStyleEngine.onPrimary(mActivity));
-        }
+    public boolean isVisible() {
+        return mVisible;
     }
 
-    private void updateFilterChipStyles() {
-        styleFilterChip(mChipAll, mActiveFilter == FILTER_ALL);
-        styleFilterChip(mChipFavorites, mActiveFilter == FILTER_FAVORITES);
-        styleFilterChip(mChipGoogle, mActiveFilter == FILTER_GOOGLE);
-        styleFilterChip(mChipLocal, mActiveFilter == FILTER_LOCAL);
-        styleFilterChip(mChipDuplicates, false);
-    }
+    // What is on the screen
 
-    private void styleFilterChip(TextView chip, boolean active) {
-        if (chip == null) return;
-        ZeroOneContactsStyleEngine.applyPillSurface(chip, active);
-        chip.setTextColor(active
-                ? ZeroOneContactsStyleEngine.onPrimaryContainer(mActivity)
-                : ZeroOneContactsStyleEngine.textSecondary(mActivity));
-    }
-
-    private void updateNavState() {
-        styleNavItem(mNavContacts, mActiveTab == 0);
-        styleNavItem(mNavGroups, mActiveTab == 1);
-        styleNavItem(mNavManage, false);
-    }
-
-    private void styleNavItem(TextView item, boolean active) {
-        if (item == null) return;
-        if (active) {
-            ZeroOneContactsStyleEngine.applyPillSurface(item, true);
-            item.setTextColor(ZeroOneContactsStyleEngine.onPrimaryContainer(mActivity));
+    private void render() {
+        if (mHeader == null) return;
+        boolean selecting = mSelected >= 0;
+        mHeader.setVisibility(mVisible || selecting ? View.VISIBLE : View.GONE);
+        mBottom.setVisibility(mVisible || selecting ? View.VISIBLE : View.GONE);
+        mDockRow.setVisibility(selecting ? View.GONE : View.VISIBLE);
+        mSelectBar.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        mDock.setSelected(mPage);
+        mHeader.removeAllViews();
+        if (selecting) {
+            renderSelection();
         } else {
-            item.setBackground(null);
-            item.setElevation(0f);
-            item.setTextColor(ZeroOneContactsStyleEngine.textSecondary(mActivity));
+            renderTitle();
+        }
+        if (mListHeader != null) {
+            boolean favorites = mVisible && !selecting && mFilter == FILTER_ALL
+                    && mFavorites != null && !mFavorites.isEmpty();
+            for (int i = 0; i < mListHeader.getChildCount(); i++) {
+                mListHeader.getChildAt(i).setVisibility(favorites ? View.VISIBLE : View.GONE);
+            }
         }
     }
 
-    private void refreshHeaderData() {
-        mExecutor.execute(() -> {
-            ZeroOneContactTools.SyncSummary sync =
-                    ZeroOneContactTools.inspectSyncAndAccounts(mActivity);
-            ZeroOneContactTools.MyCardInfo myCard =
-                    ZeroOneContactTools.loadMyCard(mActivity);
-            mMain.post(() -> {
-                if (mActivity.isFinishing() || mActivity.isDestroyed()) return;
-                mCachedMyCard = myCard;
-                if (mSyncPill != null) {
-                    if (sync.googleAccounts > 0) {
-                        mSyncPill.setText(sync.googleAutoSyncEnabled
-                                ? R.string.zo_pill_synced : R.string.zo_pill_sync_paused);
-                    } else if (sync.cardDavAccounts > 0) {
-                        mSyncPill.setText("↻ DAV");
-                    } else {
-                        mSyncPill.setText(R.string.zo_account_local);
-                    }
-                }
-                String displayName = !TextUtils.isEmpty(myCard.name)
-                        ? myCard.name : mActivity.getString(R.string.zo_my_card_title);
-                if (mMyCardName != null) {
-                    mMyCardName.setText(displayName);
-                }
-                if (mMyCardAvatar != null) {
-                    mMyCardAvatar.setText(
-                            ZeroOneContactsDirectoryCache.extractInitials(displayName));
-                }
-                if (mMyCardSub != null) {
-                    String sub = !TextUtils.isEmpty(myCard.phone)
-                            ? myCard.phone
-                            : (!TextUtils.isEmpty(myCard.accountSummary)
-                                    ? myCard.accountSummary
-                                    : mActivity.getString(R.string.zo_my_card_sub_fallback));
-                    mMyCardSub.setText(sub);
-                }
-            });
-        });
+    private void renderTitle() {
+        int[] titles = {R.string.zo_nav_contacts, R.string.zo_nav_groups, R.string.zo_nav_tidy};
+        int[] filters = {0, R.string.zo_chip_favorites, R.string.zo_chip_google,
+                R.string.zo_chip_local};
+        addTitle(mActivity.getString(mPage == PAGE_CONTACTS && mFilter != FILTER_ALL
+                ? filters[mFilter] : titles[mPage]), 28f, 6f);
+        if (mPage == PAGE_GROUPS) {
+            addButton(R.drawable.ic_zo_add, R.string.zo_groups_create,
+                    v -> mCallbacks.onNewGroup());
+        } else if (mPage == PAGE_CONTACTS) {
+            addButton(R.drawable.ic_zo_qr, R.string.zo_my_card_title,
+                    v -> ZeroOneCardActivity.showMine(mActivity));
+            addButton(R.drawable.ic_zo_search, R.string.zo_search,
+                    v -> mCallbacks.onSearchClicked());
+        }
+        addButton(R.drawable.ic_zo_more, R.string.zo_more, this::showMenu);
+    }
 
+    private void renderSelection() {
+        ImageView close = addButton(R.drawable.ic_zo_close, android.R.string.cancel,
+                v -> mCallbacks.onSelectionClosed());
+        ((LinearLayout.LayoutParams) close.getLayoutParams()).setMarginStart(0);
+        TextView title = addTitle(
+                mActivity.getString(R.string.zo_selected, mSelected), 22f, 14f);
+        title.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
+        mSelectBar.removeAllViews();
+        boolean any = mSelected > 0;
+        addAction(R.drawable.ic_zo_share, R.string.zo_share, any, false,
+                mCallbacks::onShareSelected);
+        addAction(R.drawable.ic_zo_group_add, R.string.zo_to_group, any, false,
+                mCallbacks::onGroupSelected);
+        addAction(R.drawable.ic_zo_merge, R.string.zo_twice_merge, mSelected > 1, false,
+                mCallbacks::onMergeSelected);
+        addAction(R.drawable.ic_zo_delete, R.string.zo_delete, any, true,
+                mCallbacks::onDeleteSelected);
+    }
+
+    private TextView addTitle(CharSequence text, float sp, float startDp) {
+        TextView title = ZeroOneUi.text(
+                mActivity, text, sp, ZeroOnePalette.textPrimary(mActivity), true);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPadding(dp(startDp), 0, dp(8f), 0);
+        title.setAccessibilityHeading(true);
+        mHeader.addView(title, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return title;
+    }
+
+    private ImageView addButton(int icon, int description, View.OnClickListener listener) {
+        ImageView button = ZeroOneUi.iconButton(mActivity, icon, mActivity.getString(description),
+                ZeroOnePalette.surfaceMid(mActivity), ZeroOnePalette.textPrimary(mActivity));
+        ((LinearLayout.LayoutParams) button.getLayoutParams()).setMarginStart(dp(8f));
+        button.setOnClickListener(listener);
+        mHeader.addView(button);
+        return button;
+    }
+
+    private void addAction(int icon, int label, boolean enabled, boolean danger, Runnable run) {
+        LinearLayout tile = ZeroOneUi.tile(mActivity, icon, mActivity.getString(label),
+                Color.TRANSPARENT, danger ? ZeroOnePalette.danger(mActivity)
+                        : ZeroOnePalette.textPrimary(mActivity), v -> run.run());
+        tile.setEnabled(enabled);
+        tile.setAlpha(enabled ? 1f : 0.35f);
+        mSelectBar.addView(tile, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    }
+
+    private void showMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(mActivity, anchor, Gravity.END);
+        Menu menu = popup.getMenu();
+        if (mPage == PAGE_CONTACTS) {
+            menu.add(1, FILTER_ALL, 0, R.string.zo_show_all).setChecked(mFilter == FILTER_ALL);
+            menu.add(1, FILTER_FAVORITES, 1, R.string.zo_chip_favorites)
+                    .setChecked(mFilter == FILTER_FAVORITES);
+            menu.add(1, FILTER_GOOGLE, 2, R.string.zo_chip_google)
+                    .setChecked(mFilter == FILTER_GOOGLE);
+            menu.add(1, FILTER_LOCAL, 3, R.string.zo_chip_local)
+                    .setChecked(mFilter == FILTER_LOCAL);
+            menu.setGroupCheckable(1, true, true);
+        }
+        menu.add(0, MENU_SETTINGS, 10, R.string.zo_settings);
+        popup.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == MENU_SETTINGS) {
+                mCallbacks.onSettings();
+            } else {
+                mFilter = item.getItemId();
+                render();
+                mCallbacks.onFilterSelected(mFilter);
+            }
+            return true;
+        });
+        popup.show();
+    }
+
+    private void applySurfaces() {
+        ZeroOneContactsStyleEngine.applyActivityChrome(mActivity);
+        int canvas = ZeroOnePalette.canvas(mActivity);
+        for (int id : new int[] {R.id.content_frame, R.id.root, R.id.toolbar_frame,
+                R.id.pinned_header_list_layout}) {
+            View view = mActivity.findViewById(id);
+            if (view != null) view.setBackgroundColor(canvas);
+        }
+        mHeader.setBackgroundColor(canvas);
+        mDock.applyStyle();
+        mSelectBar.setBackground(ZeroOneUi.shape(
+                ZeroOnePalette.surfaceHigh(mActivity), dp(30f)));
+        render();
+    }
+
+    // The favorites above the list
+
+    private void moveHeaderIntoList() {
+        // Ask for the all-contacts list explicitly: contacts_list_container is reused by the
+        // group members fragment, which has its own android.R.id.list.
+        ListView list = mCallbacks.getContactsListView();
+        if (list == null || list == mListHeaderHost) return;
+        mListHeader = new LinearLayout(mActivity);
+        mListHeader.setOrientation(LinearLayout.VERTICAL);
+        mListHeader.setLayoutParams(new AbsListView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        list.addHeaderView(mListHeader, null, false);
+        mListHeaderHost = list;
+        renderFavorites();
+    }
+
+    private void renderFavorites() {
+        if (mListHeader == null) return;
+        mListHeader.removeAllViews();
+        if (mFavorites != null && !mFavorites.isEmpty()) {
+            HorizontalScrollView scroll = new HorizontalScrollView(mActivity);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+            scroll.setClipToPadding(false);
+            scroll.setPadding(dp(8f), dp(6f), dp(8f), dp(4f));
+            LinearLayout strip = new LinearLayout(mActivity);
+            ZeroOneContactsDirectoryCache.populateFavoritesStrip(mActivity, strip, mFavorites);
+            scroll.addView(strip);
+            mListHeader.addView(scroll);
+        }
+        render();
+    }
+
+    private void refreshDetails() {
         ZeroOneContactsDirectoryCache.refreshAsync(mActivity, favorites -> {
             if (mActivity.isFinishing() || mActivity.isDestroyed()) return;
-            refreshFavoritesStrip(favorites);
-            if (mCallbacks != null) {
-                mCallbacks.onStyleChanged();
-            }
+            mFavorites = favorites;
+            renderFavorites();
+            mCallbacks.onDetailsLoaded();
         });
     }
 
-    private void refreshFavoritesStrip(List<ZeroOneContactsDirectoryCache.FavoriteItem> favorites) {
-        mHasFavorites = favorites != null && !favorites.isEmpty();
-        if (mFavoritesStrip != null && mHasFavorites) {
-            ZeroOneContactsDirectoryCache.populateFavoritesStrip(
-                    mActivity, mFavoritesStrip, favorites);
-        }
-        updateTopSectionsVisibility();
-    }
-
-    private void openMyQr() {
-        String name = (mCachedMyCard != null && !TextUtils.isEmpty(mCachedMyCard.name))
-                ? mCachedMyCard.name : mActivity.getString(R.string.zo_my_card_title);
-        String phone = mCachedMyCard != null ? mCachedMyCard.phone : "";
-        String email = mCachedMyCard != null ? mCachedMyCard.email : "";
-        ZeroOneQrDialog.show(mActivity, name, phone, email);
-    }
-
-    private void openManageHub() {
-        mActivity.startActivity(new Intent(mActivity, ZeroOneManageActivity.class));
+    private int dp(float value) {
+        return ZeroOneUi.dp(mActivity, value);
     }
 }

@@ -57,7 +57,7 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
-import android.widget.ImageButton;
+import android.widget.ListView;
 import android.widget.Toast;
 
 import com.android.contacts.AppCompatContactsActivity;
@@ -96,10 +96,14 @@ import com.android.contacts.util.PermissionsUtil;
 import com.android.contacts.util.SharedPreferenceUtil;
 import com.android.contacts.util.SyncUtil;
 import com.android.contacts.util.ViewUtil;
-import com.android.contacts.widget.FloatingActionButtonController;
 import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
 import com.android.contacts.zeroone.ZeroOneGroupsPanel;
 import com.android.contacts.zeroone.ZeroOnePeopleChromeHelper;
+import com.android.contacts.zeroone.ZeroOneTidyPanel;
+import com.android.contacts.zeroone.ZeroOneRowSwipe;
+import com.android.contacts.zeroone.ZeroOnePendingDelete;
+import com.android.contacts.zeroone.ZeroOneNumberChooser;
+import com.android.contacts.zeroone.ZeroOneLetterIndex;
 import com.android.contactsbind.FeatureHighlightHelper;
 import com.android.contactsbind.HelpUtils;
 import com.android.contactsbind.ObjectFactory;
@@ -109,7 +113,6 @@ import com.google.common.util.concurrent.Futures;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.zeroone.support.appstyle.ZeroOneTabSwipe;
 
 /**
  * Displays a list to browse contacts.
@@ -151,9 +154,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private ContactsRequest mRequest;
     private AccountTypeManager mAccountTypeManager;
 
-    private FloatingActionButtonController mFloatingActionButtonController;
     private View mFloatingActionButtonContainer;
-    private boolean wasLastFabAnimationScaleIn = false;
 
     private ProviderStatusWatcher mProviderStatusWatcher;
     private Integer mProviderStatus;
@@ -194,7 +195,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     private Toolbar mToolbar;
     private ZeroOnePeopleChromeHelper mZeroOneChrome;
     private ZeroOneGroupsPanel mGroupsPanel;
-    private ZeroOneTabSwipe mTabSwipe;
+    private ZeroOneTidyPanel mTidyPanel;
+    private ZeroOneRowSwipe mRowSwipe;
+    private ZeroOneLetterIndex mLetters;
+    private Snackbar mUndoBar;
 
     // The account the new group will be created under.
     private AccountWithDataSet mNewGroupAccount;
@@ -419,84 +423,96 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
         createViewsAndFragments();
 
+        setUpZeroOneScreen();
+
+        if (!PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
+            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+        }
+
+        if (Log.isLoggable(Constants.PERFORMANCE_TAG, Log.DEBUG)) {
+            Log.d(Constants.PERFORMANCE_TAG, "PeopleActivity.onCreate finish");
+        }
+        getWindow().setBackgroundDrawable(null);
+    }
+
+    private void setUpZeroOneScreen() {
         mZeroOneChrome = new ZeroOnePeopleChromeHelper(this,
                 new ZeroOnePeopleChromeHelper.NavigationCallbacks() {
                     @Override
-                    public void onSelectContactsTab() {
-                        if (mGroupsPanel != null) mGroupsPanel.hide();
-                        switchToAllContacts();
+                    public void onPageSelected(int page) {
+                        openPage(page);
                     }
 
                     @Override
-                    public void onSelectGroupsTab() {
-                        // A page of group cards instead of the AOSP navigation drawer.
-                        if (isGroupView()) switchToAllContacts();
-                        if (mGroupsPanel != null) mGroupsPanel.show();
-                    }
-
-                    @Override
-                    public void onSearchPillClicked() {
-                        if (mContactsListFragment != null
-                                && mContactsListFragment.getActionBarAdapter() != null) {
+                    public void onSearchClicked() {
+                        if (mContactsListFragment.getActionBarAdapter() != null) {
                             mContactsListFragment.getActionBarAdapter().setSearchMode(true);
                         }
                     }
 
                     @Override
-                    public void onFilterChipSelected(int filterKind) {
-                        if (mContactListFilterController == null) return;
-                        if (filterKind == ZeroOnePeopleChromeHelper.FILTER_FAVORITES) {
-                            mContactListFilterController.setContactListFilter(
-                                    ContactListFilter.createFilterWithType(
-                                            ContactListFilter.FILTER_TYPE_STARRED), false);
-                        } else if (filterKind == ZeroOnePeopleChromeHelper.FILTER_GOOGLE) {
-                            List<AccountInfo> googleAccounts =
-                                    mAccountTypeManager.getWritableGoogleAccounts();
-                            if (googleAccounts != null && !googleAccounts.isEmpty()) {
-                                AccountWithDataSet acc = googleAccounts.get(0).getAccount();
-                                mContactListFilterController.setContactListFilter(
-                                        ContactListFilter.createAccountFilter(
-                                                acc.type, acc.name, acc.dataSet, null), false);
-                            } else {
-                                Toast.makeText(PeopleActivity.this,
-                                        R.string.zo_sync_no_accounts, Toast.LENGTH_SHORT).show();
-                            }
-                        } else if (filterKind == ZeroOnePeopleChromeHelper.FILTER_LOCAL) {
-                            mContactListFilterController.setContactListFilter(
-                                    ContactListFilter.createDeviceContactsFilter(null), false);
-                        } else {
-                            switchToAllContacts();
-                        }
+                    public void onFilterSelected(int filterKind) {
+                        applyFilter(filterKind);
                     }
 
                     @Override
-                    public android.widget.ListView getContactsListView() {
+                    public void onNewContact() {
+                        AccountFilterUtil.startEditorIntent(PeopleActivity.this, getIntent(),
+                                mContactListFilterController.getFilter());
+                    }
+
+                    @Override
+                    public void onNewGroup() {
+                        onCreateGroupMenuItemClicked();
+                    }
+
+                    @Override
+                    public void onSettings() {
+                        startActivity(createPreferenceIntent());
+                    }
+
+                    @Override
+                    public void onDetailsLoaded() {
+                        final ListView list = getContactsListView();
+                        if (list != null) list.invalidateViews();
+                    }
+
+                    @Override
+                    public void onSelectionClosed() {
+                        onBackPressed();
+                    }
+
+                    @Override
+                    public void onShareSelected() {
+                        mContactsListFragment.shareSelectedContacts();
+                    }
+
+                    @Override
+                    public void onGroupSelected() {
+                        mContactsListFragment.addSelectedContactsToGroup();
+                    }
+
+                    @Override
+                    public void onMergeSelected() {
+                        mContactsListFragment.joinSelectedContacts();
+                    }
+
+                    @Override
+                    public void onDeleteSelected() {
+                        mContactsListFragment.deleteSelectedContacts();
+                    }
+
+                    @Override
+                    public ListView getContactsListView() {
                         return mContactsListFragment != null
                                 && mContactsListFragment.getView() != null
                                 ? mContactsListFragment.getListView() : null;
                     }
-
-                    @Override
-                    public void onStyleChanged() {
-                        if (mContactsListFragment != null
-                                && mContactsListFragment.getListView() != null) {
-                            mContactsListFragment.getListView().invalidateViews();
-                        }
-                    }
                 });
         mZeroOneChrome.attach();
-        mTabSwipe = new ZeroOneTabSwipe(this, new ZeroOneTabSwipe.Callback() {
-            @Override
-            public boolean isSwipeEnabled() {
-                return canSwipeTabs();
-            }
 
-            @Override
-            public boolean onSwipe(int direction) {
-                return mZeroOneChrome != null && mZeroOneChrome.selectAdjacentFilter(direction);
-            }
-        });
-
+        final FrameLayout host = (FrameLayout) findViewById(R.id.contacts_list_container);
+        final View bottom = findViewById(R.id.zo_bottom);
         mGroupsPanel = new ZeroOneGroupsPanel(this, new ZeroOneGroupsPanel.Callbacks() {
             @Override
             public void onOpenGroup(long groupId) {
@@ -509,16 +525,158 @@ public class PeopleActivity extends AppCompatContactsActivity implements
                 onCreateGroupMenuItemClicked();
             }
         });
-        mGroupsPanel.attachTo((FrameLayout) findViewById(R.id.contacts_list_container));
+        // The pages lie over the list and its letters, so they come after them
+        mLetters = new ZeroOneLetterIndex(this);
+        ((ViewGroup) host.getParent()).addView(mLetters,
+                ((ViewGroup) host.getParent()).indexOfChild(host) + 1,
+                new CoordinatorLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT));
+        mGroupsPanel.attachTo(host, bottom);
+        mTidyPanel = new ZeroOneTidyPanel(this);
+        mTidyPanel.attachTo(host, bottom);
 
-        if (!PermissionsUtil.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
-            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
-        }
+        mRowSwipe = new ZeroOneRowSwipe(this, new ZeroOneRowSwipe.Callback() {
+            @Override
+            public ListView getSwipeList() {
+                if (isListFragmentInSelectionMode() || isInSecondLevel() || isPageOpen()
+                        || mContactsListFragment == null
+                        || mContactsListFragment.getView() == null) {
+                    return null;
+                }
+                return mContactsListFragment.getListView();
+            }
 
-        if (Log.isLoggable(Constants.PERFORMANCE_TAG, Log.DEBUG)) {
-            Log.d(Constants.PERFORMANCE_TAG, "PeopleActivity.onCreate finish");
+            @Override
+            public void onRowSwiped(ListView list, int position, boolean right) {
+                final Uri contact = mContactsListFragment.getAdapter().getContactUri(
+                        position - list.getHeaderViewsCount());
+                if (contact != null) {
+                    ZeroOneNumberChooser.start(PeopleActivity.this, contact, right);
+                }
+            }
+        });
+        ZeroOnePendingDelete.setListener(mPendingDeleteListener);
+        // The pages are at the bottom now, so nothing is hidden behind the edge of the screen
+        mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+    }
+
+    /** Whether Groups or Tidy up covers the list. */
+    private boolean isPageOpen() {
+        return (mGroupsPanel != null && mGroupsPanel.isShown())
+                || (mTidyPanel != null && mTidyPanel.isShown());
+    }
+
+    private void openPage(int page) {
+        mGroupsPanel.hide();
+        mTidyPanel.hide();
+        if (page == ZeroOnePeopleChromeHelper.PAGE_CONTACTS || isInSecondLevel()) {
+            switchToAllContacts();
         }
-        getWindow().setBackgroundDrawable(null);
+        if (page == ZeroOnePeopleChromeHelper.PAGE_GROUPS) {
+            mGroupsPanel.show();
+        } else if (page == ZeroOnePeopleChromeHelper.PAGE_TIDY) {
+            mTidyPanel.show();
+        }
+        updateZeroOneChrome();
+    }
+
+    private void applyFilter(int filterKind) {
+        final ContactListFilter filter;
+        if (filterKind == ZeroOnePeopleChromeHelper.FILTER_FAVORITES) {
+            filter = ContactListFilter.createFilterWithType(
+                    ContactListFilter.FILTER_TYPE_STARRED);
+        } else if (filterKind == ZeroOnePeopleChromeHelper.FILTER_GOOGLE) {
+            final List<AccountInfo> accounts = mAccountTypeManager.getWritableGoogleAccounts();
+            if (accounts == null || accounts.isEmpty()) {
+                Toast.makeText(this, R.string.zo_sync_no_accounts, Toast.LENGTH_SHORT).show();
+                mZeroOneChrome.resetFilter();
+                return;
+            }
+            final AccountWithDataSet account = accounts.get(0).getAccount();
+            filter = ContactListFilter.createAccountFilter(
+                    account.type, account.name, account.dataSet, null);
+        } else if (filterKind == ZeroOnePeopleChromeHelper.FILTER_LOCAL) {
+            filter = ContactListFilter.createDeviceContactsFilter(null);
+        } else {
+            switchToAllContacts();
+            return;
+        }
+        mContactListFilterController.setContactListFilter(filter, false);
+    }
+
+    /** Brings the header and the bar in line with what the list is doing. */
+    public void updateZeroOneChrome() {
+        if (mZeroOneChrome == null) return;
+        final boolean selecting = isListFragmentInSelectionMode() && !isInSecondLevel();
+        mZeroOneChrome.setSelected(selecting
+                ? mContactsListFragment.getSelectedContactIds().size() : -1);
+        mZeroOneChrome.setVisible(!isInSecondLevel() && !isListFragmentInSearchMode());
+        updateLetters();
+    }
+
+    /** Takes the letters again, after the list was read or something else covers it. */
+    public void updateLetters() {
+        if (mLetters == null) return;
+        final boolean shown = !isInSecondLevel() && !isListFragmentInSearchMode() && !isPageOpen()
+                && mContactsListFragment != null && mContactsListFragment.getView() != null
+                && mContactsListFragment.getAdapter() != null
+                && mContactsListFragment.getAdapter().isSectionHeaderDisplayEnabled();
+        final ListView list = mContactsListFragment == null
+                || mContactsListFragment.getView() == null
+                ? null : mContactsListFragment.getListView();
+        if (list != null) {
+            // The letters take the place of the scroll bar with its bubble
+            list.setFastScrollEnabled(false);
+            list.setVerticalScrollBarEnabled(false);
+        }
+        mLetters.bind(shown ? mContactsListFragment.getListView() : null,
+                shown ? mContactsListFragment.getAdapter() : null,
+                Math.max(findViewById(R.id.zo_bottom).getHeight(),
+                        getResources().getDimensionPixelSize(R.dimen.zo_dock_height))
+                        + getResources().getDimensionPixelSize(R.dimen.zo_letters_gap));
+    }
+
+    private final ZeroOnePendingDelete.Listener mPendingDeleteListener =
+            new ZeroOnePendingDelete.Listener() {
+                @Override
+                public void onPendingDeleteChanged() {
+                    if (isDestroyed() || mContactsListFragment == null) return;
+                    if (mContactsListFragment.getView() != null) {
+                        mContactsListFragment.reloadData();
+                    }
+                    if (mMembersFragment != null && mMembersFragment.getView() != null) {
+                        mMembersFragment.reloadData();
+                    }
+                    showUndoDelete();
+                }
+            };
+
+    private void showUndoDelete() {
+        if (mUndoBar != null) {
+            mUndoBar.dismiss();
+            mUndoBar = null;
+        }
+        if (ZeroOnePendingDelete.isEmpty()) return;
+        final int count = ZeroOnePendingDelete.count();
+        final String name = ZeroOnePendingDelete.singleName();
+        mUndoBar = Snackbar.make(mLayoutRoot, name != null
+                        ? getString(R.string.zo_deleted_one, name)
+                        : getString(R.string.zo_deleted, count),
+                5500)
+                .setAction(R.string.undo, v -> ZeroOnePendingDelete.undo())
+                .setActionTextColor(ContextCompat.getColor(this, R.color.snackbar_action_text));
+        mUndoBar.setAnchorView(R.id.zo_bottom);
+        mUndoBar.show();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Undo is only here, so whoever leaves has decided. A contact opened from here is part of
+        // this screen, for deleting it comes back to here.
+        if (!isChangingConfigurations() && !isFinishing()) {
+            ZeroOnePendingDelete.commit();
+        }
     }
 
     @SuppressWarnings("MissingSuperCall") // TODO: Fix me
@@ -641,18 +799,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
         // Configure floating action button
         mFloatingActionButtonContainer = findViewById(R.id.floating_action_button_container);
-        final ImageButton floatingActionButton
-                = (ImageButton) findViewById(R.id.floating_action_button);
-        floatingActionButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                AccountFilterUtil.startEditorIntent(PeopleActivity.this, getIntent(),
-                        mContactListFilterController.getFilter());
-            }
-        });
-        mFloatingActionButtonController = new FloatingActionButtonController(this,
-                mFloatingActionButtonContainer, floatingActionButton);
-
         invalidateOptionsMenuIfNeeded();
 
         mLayoutRoot = (CoordinatorLayout) findViewById(R.id.root);
@@ -745,6 +891,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         if (mGroupsPanel != null) {
             mGroupsPanel.onResume();
         }
+        if (mTidyPanel != null) {
+            mTidyPanel.onResume();
+        }
     }
 
     public void updateStatusBarBackground() {
@@ -765,11 +914,17 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     protected void onDestroy() {
-        if (mZeroOneChrome != null) {
-            mZeroOneChrome.onDestroy();
-        }
         if (mGroupsPanel != null) {
             mGroupsPanel.onDestroy();
+        }
+        if (mTidyPanel != null) {
+            mTidyPanel.onDestroy();
+        }
+        if (mPendingDeleteListener == ZeroOnePendingDelete.getListener()) {
+            if (!isChangingConfigurations()) {
+                ZeroOnePendingDelete.commit();
+            }
+            ZeroOnePendingDelete.setListener(null);
         }
         mProviderStatusWatcher.removeListener(mProviderStatusListener);
         mContactListFilterController.removeListener(mFilterListener);
@@ -777,9 +932,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     private void initializeFabVisibility() {
-        mFloatingActionButtonContainer.setVisibility(shouldHideFab() ? View.GONE : View.VISIBLE);
-        mFloatingActionButtonController.resetIn();
-        wasLastFabAnimationScaleIn = !shouldHideFab();
+        // The button for a new contact is a part of the bar at the bottom
+        mFloatingActionButtonContainer.setVisibility(View.GONE);
+        updateZeroOneChrome();
     }
 
     private void initializeHomeVisibility() {
@@ -791,33 +946,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         }
     }
 
-    private boolean shouldHideFab() {
-        if (mContactsListFragment != null && mContactsListFragment.getActionBarAdapter() == null
-                || isInSecondLevel()) {
-            return true;
-        }
-        return isListFragmentInSearchMode()
-                || isListFragmentInSelectionMode();
-    }
-
+    /** Called whenever a search, a selection or a second level starts or ends. */
     public void showFabWithAnimation(boolean showFab) {
-        if (mFloatingActionButtonContainer == null) {
-            return;
-        }
-        if (showFab) {
-            if (!wasLastFabAnimationScaleIn) {
-                mFloatingActionButtonContainer.setVisibility(View.VISIBLE);
-                mFloatingActionButtonController.scaleIn(0);
-            }
-            wasLastFabAnimationScaleIn = true;
-
-        } else {
-            if (wasLastFabAnimationScaleIn) {
-                mFloatingActionButtonContainer.setVisibility(View.VISIBLE);
-                mFloatingActionButtonController.scaleOut();
-            }
-            wasLastFabAnimationScaleIn = false;
-        }
+        updateZeroOneChrome();
     }
 
     private void updateViewConfiguration(boolean forceUpdate) {
@@ -905,30 +1036,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (mTabSwipe != null && mTabSwipe.onDispatchTouchEvent(ev)) {
+        if (mRowSwipe != null && mRowSwipe.onDispatchTouchEvent(ev)) {
             return true;
         }
         return super.dispatchTouchEvent(ev);
-    }
-
-    /**
-     * A sideways swipe moves between the filter chips on the Contacts page (All, Favorites, ...).
-     * Off on Groups, in search and in selection.
-     */
-    private boolean canSwipeTabs() {
-        if (mZeroOneChrome == null || !mZeroOneChrome.canSwipeFilters()) {
-            return false;
-        } else if (isInSecondLevel()) {
-            return false;
-        } else if (mContactsListFragment == null
-                || mContactsListFragment.getActionBarAdapter() == null) {
-            return false;
-        } else if (mContactsListFragment.getActionBarAdapter().isSearchMode()
-                || mContactsListFragment.getActionBarAdapter().isSelectionMode()) {
-            return false;
-        } else {
-            return !isFinishing() && !isDestroyed();
-        }
     }
 
     @Override
@@ -943,10 +1054,10 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             return;
         }
 
-        // ZeroOne Groups page: back returns to the Contacts tab.
-        if (mGroupsPanel != null && mGroupsPanel.isShown()) {
-            mGroupsPanel.hide();
-            if (mZeroOneChrome != null) mZeroOneChrome.setActiveTab(0);
+        // From Groups and Tidy up, back returns to the contacts.
+        if (isPageOpen()) {
+            mZeroOneChrome.setPage(ZeroOnePeopleChromeHelper.PAGE_CONTACTS);
+            openPage(ZeroOnePeopleChromeHelper.PAGE_CONTACTS);
             return;
         }
 
@@ -986,8 +1097,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         } else {
             switchToAllContacts();
             if (mGroupsPanel != null && mZeroOneChrome != null
-                    && mZeroOneChrome.getActiveTab() == 1) {
+                    && mZeroOneChrome.getPage() == ZeroOnePeopleChromeHelper.PAGE_GROUPS) {
                 mGroupsPanel.show();
+                updateZeroOneChrome();
             }
         }
     }
@@ -1024,6 +1136,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
             // If mContactsListFragment is hidden, then mContactsUnavailableFragment is visible so we
             // don't need to switch to all contacts.
             switchToAllContacts();
+            if (mZeroOneChrome != null) mZeroOneChrome.resetFilter();
             return true;
         }
 
@@ -1130,8 +1243,6 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     private void switchToOrUpdateGroupView(String action) {
-        // Opening a group (from the Groups page or right after creating one) covers the page.
-        if (mGroupsPanel != null) mGroupsPanel.hide();
         // If group fragment is active and visible, we simply update it.
         if (mMembersFragment != null && !mMembersFragment.isInactive()) {
             mMembersFragment.updateExistingGroupFragment(mGroupUri, action);
@@ -1145,6 +1256,9 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     private void switchView(ContactsView contactsView) {
+        // Whatever opens now covers the pages
+        if (mGroupsPanel != null) mGroupsPanel.hide();
+        if (mTidyPanel != null) mTidyPanel.hide();
         mCurrentView = contactsView;
 
         final FragmentManager fragmentManager =  getFragmentManager();
@@ -1238,9 +1352,8 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     }
 
     public void setDrawerLockMode(boolean enabled) {
-        // Prevent drawer from being opened by sliding from the start of screen.
-        mDrawerLayout.setDrawerLockMode(enabled ? DrawerLayout.LOCK_MODE_UNLOCKED
-                : DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
+        // The drawer is replaced by the pages at the bottom.
+        mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
 
         // Order of these statements matter.
         // Display back button and disable drawer indicator.

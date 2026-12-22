@@ -630,8 +630,19 @@
         <activity
             android:name=".zeroone.ZeroOneManageActivity"
             android:exported="false"
-            android:label="@string/zo_manage_title"
+            android:label="@string/zo_nav_tidy"
             android:theme="@style/PeopleActivityTheme" />
+
+        <activity
+            android:name=".zeroone.ZeroOneCardActivity"
+            android:exported="false"
+            android:label="@string/zo_my_card_title"
+            android:theme="@style/PeopleActivityTheme" />
+
+        <service
+            android:name=".zeroone.ZeroOneBackup"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
     </application>
 
@@ -727,6 +738,10 @@
             <data android:mimeType="image/*" />
         </intent>
 
+        <!-- To know whether some app can read a code with the camera -->
+        <intent>
+            <action android:name="com.google.zxing.client.android.SCAN" />
+        </intent>
         <!-- ZeroOne direct messenger actions -->
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />

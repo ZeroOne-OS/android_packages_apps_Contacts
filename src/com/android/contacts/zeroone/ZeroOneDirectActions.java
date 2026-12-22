@@ -12,6 +12,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
+import android.telephony.PhoneNumberUtils;
+import android.telephony.TelephonyManager;
 import android.text.TextUtils;
 import android.widget.Toast;
 
@@ -20,51 +22,45 @@ import androidx.core.content.ContextCompat;
 import com.android.contacts.R;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Direct ZeroOne Suite & messenger actions (Call with preferred SIM, SMS, WhatsApp, Telegram)
- * plus Indonesian 08xx -> +62 8xx normalization helper.
+ * and numbers as they are written abroad.
  */
 public final class ZeroOneDirectActions {
 
     private ZeroOneDirectActions() {}
 
     /**
-     * Converts local Indonesian mobile format (e.g. 0812-3456-7890) into international +62 format.
-     * Returns null if the number does not need normalization.
+     * The number as it is written abroad, going by the country of the SIM, or null when it has a
+     * country code already or is not a full number (service and emergency numbers).
      */
-    public static String normalizeLocalMobile(String raw, String countryPrefix) {
+    public static String toInternational(Context context, String raw) {
         if (TextUtils.isEmpty(raw)) return null;
-        String trimmed = raw.trim();
-        if (trimmed.startsWith("+") || trimmed.startsWith("*") || trimmed.startsWith("#")) {
+        String number = PhoneNumberUtils.stripSeparators(raw.trim());
+        if (number.startsWith("+") || number.startsWith("00") || extractDigits(number).length() < 7
+                || !PhoneNumberUtils.isGlobalPhoneNumber(number)) {
             return null;
         }
-        String digits = extractDigits(trimmed);
-        if (digits.length() < 9 || digits.length() > 14) {
-            return null;
-        }
-        if (TextUtils.isEmpty(countryPrefix)) {
-            countryPrefix = "+62";
-        }
-        if ("+62".equals(countryPrefix)) {
-            if (digits.startsWith("08")) {
-                return "+62" + digits.substring(1);
-            }
-            if (digits.startsWith("628")) {
-                return "+" + digits;
-            }
-            return null;
-        }
-        if (digits.startsWith("0")) {
-            return countryPrefix + digits.substring(1);
-        }
-        return null;
+        String country = country(context);
+        // Null for anything that is not a possible number in that country
+        return country == null ? null
+                : PhoneNumberUtils.formatNumberToE164(number, country);
+    }
+
+    private static String country(Context context) {
+        TelephonyManager telephony = context.getSystemService(TelephonyManager.class);
+        if (telephony == null) return null;
+        String country = telephony.getSimCountryIso();
+        if (TextUtils.isEmpty(country)) country = telephony.getNetworkCountryIso();
+        return TextUtils.isEmpty(country) ? null : country.toUpperCase(Locale.ROOT);
     }
 
     public static String toInternationalDigits(Context context, String raw) {
         if (TextUtils.isEmpty(raw)) return "";
-        String normalized = normalizeLocalMobile(raw, ZeroOneContactsPrefs.getCountryPrefix(context));
-        return extractDigits(normalized != null ? normalized : raw);
+        String international = toInternational(context, raw);
+        return extractDigits(international != null ? international : raw);
     }
 
     public static String extractDigits(String input) {

@@ -50,6 +50,7 @@ import com.android.contacts.activities.PeopleActivity;
 import com.android.contacts.compat.CompatUtils;
 import com.android.contacts.list.ContactsRequest;
 import com.android.contacts.util.MaterialColorMapUtils;
+import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
 
 import java.util.ArrayList;
 
@@ -148,10 +149,14 @@ public class ActionBarAdapter implements OnCloseListener {
                 /* attachToRoot = */ false);
         mSearchContainer.setVisibility(View.VISIBLE);
         mToolbar.addView(mSearchContainer);
-        mSearchContainer.setBackgroundColor(mActivity.getResources().getColor(
-                R.color.searchbox_background_color));
+        final int ink = ZeroOneContactsStyleEngine.textPrimary(mActivity);
+        final int softInk = ZeroOneContactsStyleEngine.textSecondary(mActivity);
+        mSearchContainer.setBackground(
+                ZeroOneContactsStyleEngine.createSearchPillDrawable(mActivity));
         mSearchView = (EditText) mSearchContainer.findViewById(R.id.search_view);
         mSearchView.setHint(mActivity.getString(mSearchHintResId));
+        mSearchView.setTextColor(ink);
+        mSearchView.setHintTextColor(softInk);
         mSearchView.addTextChangedListener(new SearchTextWatcher());
         final ImageButton searchBackButton = (ImageButton) mSearchContainer
                 .findViewById(R.id.search_back_button);
@@ -165,8 +170,10 @@ public class ActionBarAdapter implements OnCloseListener {
             }
         });
         searchBackButton.getDrawable().setAutoMirrored(true);
+        searchBackButton.setImageTintList(ColorStateList.valueOf(ink));
 
         mClearSearchView = mSearchContainer.findViewById(R.id.search_close_button);
+        ((ImageView) mClearSearchView).setImageTintList(ColorStateList.valueOf(softInk));
         mClearSearchView.setOnClickListener(
                 new OnClickListener() {
             @Override

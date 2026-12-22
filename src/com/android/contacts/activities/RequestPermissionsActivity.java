@@ -21,11 +21,17 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.widget.Toast;
+import android.net.Uri;
+import android.provider.Settings;
+import android.widget.LinearLayout;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import com.android.contacts.R;
+import com.android.contacts.util.PermissionsUtil;
 import java.util.ArrayList;
 import java.util.List;
+
+import org.zeroone.support.appstyle.ZeroOnePalette;
+import org.zeroone.support.appstyle.ZeroOneUi;
 
 /**
  * Activity that requests permissions needed for activities exported from Contacts.
@@ -35,6 +41,9 @@ public class RequestPermissionsActivity extends RequestPermissionsActivityBase {
     public static final String BROADCAST_PERMISSIONS_GRANTED = "broadcastPermissionsGranted";
 
     private static String[] sRequiredPermissions;
+
+    /** Whether the page is shown that says access is missing. */
+    private boolean mWithoutAccess;
 
     @Override
     protected String[] getPermissions() {
@@ -94,7 +103,41 @@ public class RequestPermissionsActivity extends RequestPermissionsActivityBase {
             LocalBroadcastManager.getInstance(this).sendBroadcast(
                     new Intent(BROADCAST_PERMISSIONS_GRANTED));
         } else {
-            Toast.makeText(this, R.string.missing_required_permission, Toast.LENGTH_SHORT).show();
+            showWithoutAccess();
+        }
+    }
+
+    /** Says what is missing and how to change it, instead of closing without a word. */
+    private void showWithoutAccess() {
+        final LinearLayout page = ZeroOneUi.empty(this, R.drawable.ic_zo_person_off,
+                getString(R.string.zo_no_access), getString(R.string.zo_no_access_text),
+                getString(R.string.zo_no_access_allow), v -> askAgain());
+        page.setBackgroundColor(ZeroOnePalette.canvas(this));
+        setContentView(page);
+        mWithoutAccess = true;
+    }
+
+    private void askAgain() {
+        for (String permission : getPermissions()) {
+            if (!PermissionsUtil.hasPermission(this, permission)
+                    && !shouldShowRequestPermissionRationale(permission)) {
+                // The system does not ask any more, so only its settings can change it
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+                return;
+            }
+        }
+        requestPermissions();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Allowed in the settings
+        if (mWithoutAccess && hasRequiredPermissions(this)) {
+            mWithoutAccess = false;
+            mPreviousActivityIntent.setFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(mPreviousActivityIntent);
             finish();
         }
     }

@@ -23,7 +23,6 @@ import android.database.CharArrayBuffer;
 import android.database.Cursor;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Outline;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -42,7 +41,6 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewOutlineProvider;
 import android.widget.AbsListView.SelectionBoundsAdjuster;
 import android.widget.ImageView;
 import android.widget.ImageView.ScaleType;
@@ -64,13 +62,14 @@ import com.android.contacts.util.SearchUtil;
 import com.android.contacts.util.ViewUtil;
 import com.android.contacts.zeroone.ZeroOneContactsDirectoryCache;
 import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
-import com.android.contacts.zeroone.ZeroOneDirectActions;
 import com.google.common.collect.Lists;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import org.zeroone.support.appstyle.ZeroOneUi;
 
 /**
  * A custom view for an item in the contact list.
@@ -263,18 +262,12 @@ public class ContactListItemView extends ViewGroup
     private CharSequence mUnknownNameText;
     private int mPosition;
 
-    // ZeroOne Contacts 2.0 Connected Card + Account Badge + Quick Call Button
+    // ZeroOne: every contact is a card with the name and the number, the letter is above it
     private boolean mZoCardEnabled = false;
-    private boolean mZoFirstInSection = true;
-    private boolean mZoLastInSection = true;
-    private TextView mZoAccountBadge;
     private TextView mZoPhoneSubtitle;
-    private ImageView mZoQuickCallBtn;
-    private String mZoCallPhoneNumber;
-    private int mZoAccountBadgeWidth;
-    private int mZoAccountBadgeHeight;
     private int mZoPhoneSubtitleHeight;
-    private int mZoQuickCallSize;
+    /** Room above the card for the letter, or 0. */
+    private int mZoLetterHeight;
 
     public ContactListItemView(Context context) {
         super(context);
@@ -472,7 +465,11 @@ public class ContactListItemView extends ViewGroup
             effectiveWidth = specWidth - getPaddingLeft() - getPaddingRight();
         }
 
-        if (mIsSectionHeaderEnabled) {
+        if (mZoCardEnabled) {
+            effectiveWidth = specWidth - zoCardStart() - zoCardEnd() - 2 * zoDp(CARD_PADDING_DP)
+                    - (mPhotoViewWidth > 0 || mKeepHorizontalPaddingForPhotoView
+                            ? mPhotoViewWidth + mGapBetweenImageAndText : 0);
+        } else if (mIsSectionHeaderEnabled) {
             effectiveWidth -= mHeaderWidth;
         }
 
@@ -501,40 +498,14 @@ public class ContactListItemView extends ViewGroup
             effectiveWidth -= mDeleteImageButtonWidth + mGapBetweenImageAndText;
         }
 
-        mZoQuickCallSize = 0;
-        if (mZoCardEnabled && isVisible(mZoQuickCallBtn) && !isVisible(mCheckBox)) {
-            mZoQuickCallSize = Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 34f));
-            mZoQuickCallBtn.measure(
-                    MeasureSpec.makeMeasureSpec(mZoQuickCallSize, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(mZoQuickCallSize, MeasureSpec.EXACTLY));
-            effectiveWidth -= (mZoQuickCallSize + Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 18f)));
-        } else if (mZoCardEnabled) {
-            effectiveWidth -= Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 14f));
-        }
-
-        mZoAccountBadgeWidth = 0;
-        mZoAccountBadgeHeight = 0;
-        if (mZoCardEnabled && isVisible(mZoAccountBadge)) {
-            mZoAccountBadge.measure(
-                    MeasureSpec.makeMeasureSpec(effectiveWidth / 2, MeasureSpec.AT_MOST),
-                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
-            mZoAccountBadgeWidth = mZoAccountBadge.getMeasuredWidth();
-            mZoAccountBadgeHeight = mZoAccountBadge.getMeasuredHeight();
-        }
-
         if (isVisible(mNameTextView)) {
             // Calculate width for name text - this parallels similar measurement in onLayout.
             int nameTextWidth = effectiveWidth;
             if (mPhotoPosition != PhotoPosition.LEFT) {
                 nameTextWidth -= mTextIndent;
             }
-            if (mZoAccountBadgeWidth > 0) {
-                int badgeGap = Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 6f));
-                nameTextWidth = Math.max(0, nameTextWidth - mZoAccountBadgeWidth - badgeGap);
-            }
             mNameTextView.measure(
-                    MeasureSpec.makeMeasureSpec(nameTextWidth,
-                            mZoAccountBadgeWidth > 0 ? MeasureSpec.AT_MOST : MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(nameTextWidth, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
             mNameTextViewHeight = mNameTextView.getMeasuredHeight();
         }
@@ -647,14 +618,19 @@ public class ContactListItemView extends ViewGroup
         // Make sure height is at least the preferred height
         height = Math.max(height, preferredHeight);
         if (mZoCardEnabled) {
-            height = Math.max(height, Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 68f)));
+            height = Math.max(height, zoDp(74f));
         }
 
         // Measure the header if it is visible.
+        mZoLetterHeight = 0;
         if (mHeaderView != null && mHeaderView.getVisibility() == VISIBLE) {
             mHeaderView.measure(
                     MeasureSpec.makeMeasureSpec(mHeaderWidth, MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            if (mZoCardEnabled && mIsSectionHeaderEnabled) {
+                mZoLetterHeight = mHeaderView.getMeasuredHeight() + zoDp(16f);
+                height += mZoLetterHeight;
+            }
         }
 
         setMeasuredDimension(specWidth, height);
@@ -673,8 +649,21 @@ public class ContactListItemView extends ViewGroup
 
         final boolean isLayoutRtl = ViewUtil.isViewLayoutRtl(this);
 
-        // Put the section header on the left side of the contact view.
-        if (mIsSectionHeaderEnabled) {
+        if (mZoCardEnabled) {
+            // The letter is above the card, in line with its text.
+            if (mZoLetterHeight > 0) {
+                final int letterWidth = mHeaderView.getMeasuredWidth();
+                final int letterStart = zoCardStart() + zoDp(8f);
+                final int letterTop = mZoLetterHeight - mHeaderView.getMeasuredHeight() - zoDp(4f);
+                final int letterLeft =
+                        isLayoutRtl ? width - letterStart - letterWidth : letterStart;
+                mHeaderView.layout(letterLeft, letterTop, letterLeft + letterWidth,
+                        letterTop + mHeaderView.getMeasuredHeight());
+            }
+            topBound = mZoLetterHeight;
+            leftBound = isLayoutRtl ? zoCardEnd() : zoCardStart();
+            rightBound = width - (isLayoutRtl ? zoCardStart() : zoCardEnd());
+        } else if (mIsSectionHeaderEnabled) {
             if (mHeaderView != null) {
                 int headerHeight = mHeaderView.getMeasuredHeight();
                 int headerTopBound = (bottomBound + topBound - headerHeight) / 2 + mTextOffsetTop;
@@ -695,7 +684,10 @@ public class ContactListItemView extends ViewGroup
         mBoundsWithoutHeader.set(left + leftBound, topBound, left + rightBound, bottomBound);
         mLeftOffset = left + leftBound;
         mRightOffset = left + rightBound;
-        if (isLayoutRtl) {
+        if (mZoCardEnabled) {
+            leftBound += zoDp(CARD_PADDING_DP);
+            rightBound -= zoDp(CARD_PADDING_DP);
+        } else if (isLayoutRtl) {
             rightBound -= mGapBetweenIndexerAndImage;
         } else {
             leftBound += mGapBetweenIndexerAndImage;
@@ -708,9 +700,10 @@ public class ContactListItemView extends ViewGroup
         if (isVisible(mCheckBox)) {
             final int photoTop = topBound + (bottomBound - topBound - mCheckBoxHeight) / 2;
             if (mPhotoPosition == PhotoPosition.LEFT) {
-                mCheckBox.layout(rightBound - mGapFromScrollBar - mCheckBoxWidth,
+                final int gapAtEnd = mZoCardEnabled ? 0 : mGapFromScrollBar;
+                mCheckBox.layout(rightBound - gapAtEnd - mCheckBoxWidth,
                         photoTop,
-                        rightBound - mGapFromScrollBar,
+                        rightBound - gapAtEnd,
                         photoTop + mCheckBoxHeight);
             } else {
                 mCheckBox.layout(leftBound + mGapFromScrollBar,
@@ -806,38 +799,6 @@ public class ContactListItemView extends ViewGroup
             }
         }
 
-
-        if (mZoCardEnabled && isVisible(mZoQuickCallBtn) && !isVisible(mCheckBox)) {
-            int callRightPad = Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 10f));
-            int callTop = topBound + (bottomBound - topBound - mZoQuickCallSize) / 2;
-            if (!isLayoutRtl) {
-                int btnRight = rightBound - callRightPad;
-                mZoQuickCallBtn.layout(
-                        btnRight - mZoQuickCallSize,
-                        callTop,
-                        btnRight,
-                        callTop + mZoQuickCallSize);
-                rightBound = btnRight - mZoQuickCallSize
-                        - Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 8f));
-            } else {
-                int btnLeft = leftBound + callRightPad;
-                mZoQuickCallBtn.layout(
-                        btnLeft,
-                        callTop,
-                        btnLeft + mZoQuickCallSize,
-                        callTop + mZoQuickCallSize);
-                leftBound = btnLeft + mZoQuickCallSize
-                        + Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 8f));
-            }
-        } else if (mZoCardEnabled) {
-            int cardInnerPad = Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 10f));
-            if (!isLayoutRtl) {
-                rightBound -= cardInnerPad;
-            } else {
-                leftBound += cardInnerPad;
-            }
-        }
-
         // Center text vertically, then apply the top offset.
         final int totalTextHeight = mNameTextViewHeight + mZoPhoneSubtitleHeight + mPhoneticNameTextViewHeight +
                 mLabelAndDataViewMaxHeight + mSnippetTextViewHeight + mStatusTextViewHeight;
@@ -870,26 +831,10 @@ public class ContactListItemView extends ViewGroup
             final int distanceFromEnd = workProfileIconWidth
                     + (mCheckBoxWidth > 0 ? mCheckBoxWidth + mGapBetweenImageAndText : 0);
             if (mPhotoPosition == PhotoPosition.LEFT) {
-                int nameRight = mZoAccountBadgeWidth > 0
-                        ? Math.min(leftBound + mNameTextView.getMeasuredWidth(),
-                                rightBound - distanceFromEnd - mZoAccountBadgeWidth
-                                        - Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 6f)))
-                        : rightBound - distanceFromEnd;
                 mNameTextView.layout(leftBound,
                         textTopBound,
-                        Math.max(leftBound, nameRight),
+                        Math.max(leftBound, rightBound - distanceFromEnd),
                         textTopBound + mNameTextViewHeight);
-                if (mZoCardEnabled && isVisible(mZoAccountBadge)) {
-                    int badgeLeft = Math.max(leftBound, nameRight)
-                            + Math.round(ZeroOneContactsStyleEngine.dp(getContext(), 6f));
-                    int badgeTop = textTopBound
-                            + Math.max(0, (mNameTextViewHeight - mZoAccountBadgeHeight) / 2);
-                    mZoAccountBadge.layout(
-                            badgeLeft,
-                            badgeTop,
-                            Math.min(rightBound - distanceFromEnd, badgeLeft + mZoAccountBadgeWidth),
-                            badgeTop + mZoAccountBadgeHeight);
-                }
             } else {
                 mNameTextView.layout(leftBound + distanceFromEnd,
                         textTopBound,
@@ -1077,119 +1022,67 @@ public class ContactListItemView extends ViewGroup
         }
     }
 
-    public void setZeroOneSectionPlacement(boolean firstInSection, boolean lastInSection) {
-        mZoFirstInSection = firstInSection;
-        mZoLastInSection = lastInSection;
+    private static final float CARD_PADDING_DP = 14f;
+
+    private int zoDp(float dp) {
+        return Math.round(ZeroOneContactsStyleEngine.dp(getContext(), dp));
+    }
+
+    private int zoCardStart() {
+        return zoDp(12f);
+    }
+
+    /** Beside a list with letters, the column of letters needs room. */
+    private int zoCardEnd() {
+        return zoDp(mIsSectionHeaderEnabled ? 30f : 12f);
+    }
+
+    /** Where the card is in this view, for the swipe that draws beside it. */
+    public Rect getZeroOneCardBounds() {
+        final boolean rtl = ViewUtil.isViewLayoutRtl(this);
+        final int gap = zoDp(3.5f);
+        return new Rect(rtl ? zoCardEnd() : zoCardStart(), mZoLetterHeight + gap,
+                getWidth() - (rtl ? zoCardStart() : zoCardEnd()), getHeight() - gap);
     }
 
     public void bindZeroOneCard(ZeroOneContactsDirectoryCache.ContactMeta meta) {
         mZoCardEnabled = true;
-        Context ctx = getContext();
+        final Context ctx = getContext();
 
         if (mNameTextView != null) {
             mNameTextView.setTextColor(ZeroOneContactsStyleEngine.textPrimary(ctx));
-            mNameTextView.setTypeface(Typeface.DEFAULT_BOLD);
-            mNameTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+            mNameTextView.setTypeface(Typeface.create(Typeface.DEFAULT, 650, false));
+            mNameTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
         }
         if (mHeaderView instanceof TextView) {
-            TextView tv = (TextView) mHeaderView;
-            tv.setTextColor(ZeroOneContactsStyleEngine.primary(ctx));
-            tv.setTypeface(Typeface.DEFAULT_BOLD);
+            final TextView letter = (TextView) mHeaderView;
+            letter.setTextColor(ZeroOneContactsStyleEngine.textSecondary(ctx));
+            letter.setTypeface(Typeface.create(Typeface.DEFAULT, 650, false));
+            letter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            letter.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         }
 
-        // Clip avatar to 16dp rounded squircle matching ZeroOne Contacts 2.0 v2
         final View avatar = mQuickContact != null ? mQuickContact : mPhotoView;
         if (avatar != null) {
-            final float r = ZeroOneContactsStyleEngine.dp(ctx, 16f);
-            avatar.setClipToOutline(true);
-            avatar.setOutlineProvider(new ViewOutlineProvider() {
-                @Override
-                public void getOutline(View v, Outline outline) {
-                    outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
-                }
-            });
+            ZeroOneUi.round(avatar, 16f);
         }
 
-        // Inline account source badge (Google / CardDAV / SIM / Local)
-        if (meta != null) {
-            if (mZoAccountBadge == null) {
-                mZoAccountBadge = new TextView(ctx);
-                mZoAccountBadge.setMaxLines(1);
-                mZoAccountBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-                mZoAccountBadge.setTypeface(Typeface.DEFAULT_BOLD);
-                int ph = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 6f));
-                int pv = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 1.5f));
-                mZoAccountBadge.setPadding(ph, pv, ph, pv);
-                addView(mZoAccountBadge);
-            }
-            int bgColor;
-            int inkColor;
-            int labelRes;
-            if (meta.source == ZeroOneContactsDirectoryCache.SOURCE_GOOGLE) {
-                bgColor = ZeroOneContactsStyleEngine.googleBadgeBg(ctx);
-                inkColor = ZeroOneContactsStyleEngine.googleBadgeText(ctx);
-                labelRes = R.string.zo_badge_google;
-            } else if (meta.source == ZeroOneContactsDirectoryCache.SOURCE_CARDDAV) {
-                bgColor = ZeroOneContactsStyleEngine.tertiaryContainer(ctx);
-                inkColor = ZeroOneContactsStyleEngine.onTertiaryContainer(ctx);
-                labelRes = R.string.zo_badge_carddav;
-            } else if (meta.source == ZeroOneContactsDirectoryCache.SOURCE_SIM) {
-                bgColor = ZeroOneContactsStyleEngine.warnContainer(ctx);
-                inkColor = ZeroOneContactsStyleEngine.warnText(ctx);
-                labelRes = R.string.zo_badge_sim;
-            } else {
-                bgColor = ZeroOneContactsStyleEngine.surfaceMid(ctx);
-                inkColor = ZeroOneContactsStyleEngine.textSecondary(ctx);
-                labelRes = R.string.zo_badge_local;
-            }
-            mZoAccountBadge.setText(labelRes);
-            mZoAccountBadge.setTextColor(inkColor);
-            mZoAccountBadge.setBackground(ZeroOneContactsStyleEngine.createMiniPill(ctx, bgColor));
-            mZoAccountBadge.setVisibility(VISIBLE);
-        } else if (mZoAccountBadge != null) {
-            mZoAccountBadge.setVisibility(GONE);
-        }
-
-        // Primary phone subtitle + 1-tap right-side Quick Call squircle button
-        String phone = meta != null ? meta.phone : null;
-        mZoCallPhoneNumber = phone;
-        boolean showPhone = !TextUtils.isEmpty(phone) && !isVisible(mSnippetView);
-        if (showPhone) {
+        final String phone = meta != null ? meta.phone : null;
+        if (!TextUtils.isEmpty(phone) && !isVisible(mSnippetView)) {
             if (mZoPhoneSubtitle == null) {
                 mZoPhoneSubtitle = new TextView(ctx);
                 mZoPhoneSubtitle.setMaxLines(1);
                 mZoPhoneSubtitle.setEllipsize(TruncateAt.END);
-                mZoPhoneSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-                mZoPhoneSubtitle.setTypeface(Typeface.MONOSPACE);
+                mZoPhoneSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+                mZoPhoneSubtitle.setTextDirection(View.TEXT_DIRECTION_LTR);
+                mZoPhoneSubtitle.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
                 addView(mZoPhoneSubtitle);
             }
             mZoPhoneSubtitle.setText(phone);
             mZoPhoneSubtitle.setTextColor(ZeroOneContactsStyleEngine.textSecondary(ctx));
             mZoPhoneSubtitle.setVisibility(VISIBLE);
-
-            if (mZoQuickCallBtn == null) {
-                mZoQuickCallBtn = new ImageView(ctx);
-                mZoQuickCallBtn.setScaleType(ScaleType.CENTER_INSIDE);
-                int pad = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 8f));
-                mZoQuickCallBtn.setPadding(pad, pad, pad, pad);
-                mZoQuickCallBtn.setImageResource(R.drawable.ic_zo_call);
-                mZoQuickCallBtn.setClickable(true);
-                mZoQuickCallBtn.setFocusable(false);
-                mZoQuickCallBtn.setOnClickListener(v -> {
-                    if (!TextUtils.isEmpty(mZoCallPhoneNumber)) {
-                        ZeroOneDirectActions.placeCall(getContext(), mZoCallPhoneNumber);
-                    }
-                });
-                addView(mZoQuickCallBtn);
-            }
-            ZeroOneContactsStyleEngine.applyAccentTile(
-                    mZoQuickCallBtn, ZeroOneContactsStyleEngine.surfaceMid(ctx), 13f);
-            mZoQuickCallBtn.setImageTintList(
-                    ColorStateList.valueOf(ZeroOneContactsStyleEngine.primary(ctx)));
-            mZoQuickCallBtn.setVisibility(VISIBLE);
-        } else {
-            if (mZoPhoneSubtitle != null) mZoPhoneSubtitle.setVisibility(GONE);
-            if (mZoQuickCallBtn != null) mZoQuickCallBtn.setVisibility(GONE);
+        } else if (mZoPhoneSubtitle != null) {
+            mZoPhoneSubtitle.setVisibility(GONE);
         }
 
         invalidate();
@@ -1198,17 +1091,12 @@ public class ContactListItemView extends ViewGroup
     @Override
     public void dispatchDraw(Canvas canvas) {
         if (mZoCardEnabled) {
-            Context ctx = getContext();
-            GradientDrawable card = ZeroOneContactsStyleEngine.createConnectedCardDrawable(
-                    ctx, mZoFirstInSection, mZoLastInSection);
-            int vGap = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 2f));
-            int rightMargin = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 12f));
-            int cardLeft = mIsSectionHeaderEnabled
-                    ? Math.max(Math.round(ZeroOneContactsStyleEngine.dp(ctx, 10f)),
-                            mBoundsWithoutHeader.left - getLeft() + Math.round(ZeroOneContactsStyleEngine.dp(ctx, 2f)))
-                    : Math.round(ZeroOneContactsStyleEngine.dp(ctx, 14f));
-            int cardRight = Math.max(cardLeft, getWidth() - rightMargin);
-            card.setBounds(cardLeft, vGap, cardRight, Math.max(vGap, getHeight() - vGap));
+            final GradientDrawable card = ZeroOneContactsStyleEngine.createConnectedCardDrawable(
+                    getContext(), true, true);
+            if (isVisible(mCheckBox) && mCheckBox.isChecked()) {
+                card.setColor(ZeroOneContactsStyleEngine.primaryContainer(getContext()));
+            }
+            card.setBounds(getZeroOneCardBounds());
             card.draw(canvas);
         }
         if (mActivatedStateSupported && isActivated()) {

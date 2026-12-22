@@ -171,7 +171,9 @@ import com.android.contacts.util.UriUtils;
 import com.android.contacts.util.ViewUtil;
 import com.android.contacts.widget.MultiShrinkScroller;
 import com.android.contacts.widget.MultiShrinkScroller.MultiShrinkScrollerListener;
-import com.android.contacts.zeroone.ZeroOneQuickContactBinder;
+import com.android.contacts.zeroone.ZeroOneContactsStyleEngine;
+import com.android.contacts.zeroone.ZeroOnePendingDelete;
+import com.android.contacts.zeroone.ZeroOnePersonPage;
 import com.android.contacts.widget.QuickContactImageView;
 import com.android.contactsbind.HelpUtils;
 
@@ -312,6 +314,8 @@ public class QuickContactActivity extends ContactsActivity {
      * animation, the opacity is directly related to scroll position.
      */
     private ColorDrawable mWindowScrim;
+    /** Covers the old page and shows its cards. */
+    private ZeroOnePersonPage mPersonPage;
 
     private boolean mIsEntranceAnimationFinished;
     private MaterialColorMapUtils mMaterialColorMapUtils;
@@ -789,6 +793,10 @@ public class QuickContactActivity extends ContactsActivity {
                 mExtraMode == MODE_FULLY_EXPANDED,
                 /* maximumHeaderTextSize */ -1,
                 /* shouldUpdateNameViewHeight */ true);
+        // After the scroller has found the cards, which it still knows when they are elsewhere
+        mPersonPage = new ZeroOnePersonPage(this, findViewById(R.id.card_container));
+        addContentView(mPersonPage, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         // mScroller needs to perform asynchronous measurements after initalize(), therefore
         // we can't mark this as GONE.
         mScroller.setVisibility(View.INVISIBLE);
@@ -964,16 +972,6 @@ public class QuickContactActivity extends ContactsActivity {
         mContactLoader.forceLoad();
     }
 
-    private void runEntranceAnimation() {
-        if (mHasAlreadyBeenOpened) {
-            return;
-        }
-        mHasAlreadyBeenOpened = true;
-        mScroller.scrollUpForEntranceAnimation(
-                /* scrollToCurrentPosition */ !isMultiWindowOnPhone()
-                        && (mExtraMode != MODE_FULLY_EXPANDED));
-    }
-
     private boolean isMultiWindowOnPhone() {
         return MultiWindowCompat.isInMultiWindowMode(this) && PhoneCapabilityTester.isPhone(this);
     }
@@ -1077,10 +1075,7 @@ public class QuickContactActivity extends ContactsActivity {
                         // the results, for example.
                         if (data == mContactData && !isCancelled()) {
                             bindDataToCards(cardDataModel);
-                            ViewGroup cardContainer = (ViewGroup) findViewById(R.id.card_container);
-                            ZeroOneQuickContactBinder.bind(
-                                    QuickContactActivity.this, cardContainer, data);
-                            showActivity();
+                            mPersonPage.bind(data);
                         }
                     }
                 };
@@ -1097,21 +1092,6 @@ public class QuickContactActivity extends ContactsActivity {
         mOnlyOneEmail = emailDataItems != null && emailDataItems.size() == 1;
 
         populateContactAndAboutCard(cp2DataCardModel, /* shouldAddPhoneticName */ true);
-    }
-
-    private void showActivity() {
-        if (mScroller != null) {
-            mScroller.setVisibility(View.VISIBLE);
-            SchedulingUtils.doOnPreDraw(
-                    mScroller,
-                    /* drawNextFrame= */ false,
-                    new Runnable() {
-                        @Override
-                        public void run() {
-                            runEntranceAnimation();
-                        }
-                    });
-        }
     }
 
     private List<List<Entry>> buildAboutCardEntries(Map<String, List<DataItem>> dataItemsMap) {
@@ -2321,8 +2301,12 @@ public class QuickContactActivity extends ContactsActivity {
         updateStatusBarColor();
 
         mColorFilter = new PorterDuffColorFilter(mColorFilterColor, PorterDuff.Mode.SRC_ATOP);
-        mContactCard.setColorAndFilter(mColorFilterColor, mColorFilter);
-        mAboutCard.setColorAndFilter(mColorFilterColor, mColorFilter);
+        // The icons of the cards are drawn like the text beside them, not in the color of the photo
+        final int ink = ZeroOneContactsStyleEngine.textPrimary(this);
+        final PorterDuffColorFilter inkFilter =
+                new PorterDuffColorFilter(ink, PorterDuff.Mode.SRC_ATOP);
+        mContactCard.setColorAndFilter(ink, inkFilter);
+        mAboutCard.setColorAndFilter(ink, inkFilter);
     }
 
     private void updateStatusBarColor() {
@@ -2440,13 +2424,7 @@ public class QuickContactActivity extends ContactsActivity {
                 && !SharedPreferenceUtil.getHamburgerPromoTriggerActionHappenedBefore(this)) {
             SharedPreferenceUtil.setHamburgerPromoTriggerActionHappenedBefore(this);
         }
-        if (mScroller != null) {
-            if (!mIsExitAnimationInProgress) {
-                mScroller.scrollOffBottom();
-            }
-        } else {
-            super.onBackPressed();
-        }
+        super.onBackPressed();
     }
 
     @Override
@@ -2504,6 +2482,15 @@ public class QuickContactActivity extends ContactsActivity {
 
     private void deleteContact() {
         final Uri contactUri = mContactData.getLookupUri();
+        // Opened from the list, which can bring the contact back
+        if (ZeroOnePendingDelete.canUndo()
+                && getIntent().getIntExtra(EXTRA_PREVIOUS_SCREEN_TYPE, ScreenType.UNKNOWN)
+                        != ScreenType.UNKNOWN) {
+            ZeroOnePendingDelete.delete(this, Collections.singletonList(mContactData.getId()),
+                    Collections.singletonList(mContactData.getDisplayName()));
+            finish();
+            return;
+        }
         ContactDeletionInteraction.start(this, contactUri, /* finishActivityWhenDone= */ true);
     }
 

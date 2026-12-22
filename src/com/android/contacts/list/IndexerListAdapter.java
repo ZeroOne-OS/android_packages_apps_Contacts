@@ -125,9 +125,14 @@ public abstract class IndexerListAdapter extends PinnedHeaderListAdapter impleme
         return mIndexer.getSectionForPosition(position);
     }
 
+    /** Whether the letter stays at the top while its contacts scroll by. */
+    protected boolean isSectionHeaderPinned() {
+        return isSectionHeaderDisplayEnabled();
+    }
+
     @Override
     public int getPinnedHeaderCount() {
-        if (isSectionHeaderDisplayEnabled()) {
+        if (isSectionHeaderPinned()) {
             return super.getPinnedHeaderCount() + 1;
         } else {
             return super.getPinnedHeaderCount();
@@ -136,7 +141,7 @@ public abstract class IndexerListAdapter extends PinnedHeaderListAdapter impleme
 
     @Override
     public View getPinnedHeaderView(int viewIndex, View convertView, ViewGroup parent) {
-        if (isSectionHeaderDisplayEnabled() && viewIndex == getPinnedHeaderCount() - 1) {
+        if (isSectionHeaderPinned() && viewIndex == getPinnedHeaderCount() - 1) {
             if (mHeader == null) {
                 mHeader = createPinnedSectionHeaderView(mContext, parent);
             }
@@ -150,7 +155,7 @@ public abstract class IndexerListAdapter extends PinnedHeaderListAdapter impleme
     public void configurePinnedHeaders(PinnedHeaderListView listView) {
         super.configurePinnedHeaders(listView);
 
-        if (!isSectionHeaderDisplayEnabled()) {
+        if (!isSectionHeaderPinned()) {
             return;
         }
 

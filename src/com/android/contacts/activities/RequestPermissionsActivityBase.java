@@ -121,7 +121,7 @@ public abstract class RequestPermissionsActivityBase extends Activity
         return Arrays.asList(getPermissions()).contains(p);
     }
 
-    private void requestPermissions() {
+    protected void requestPermissions() {
         Trace.beginSection("requestPermissions");
         try {
             // Construct a list of missing permissions

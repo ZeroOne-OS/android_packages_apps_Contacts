@@ -6,86 +6,140 @@
 package com.android.contacts.zeroone;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
+import android.provider.ContactsContract;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
-
+import com.android.contacts.ContactPhotoManager;
+import com.android.contacts.ContactSaveService;
 import com.android.contacts.R;
+import com.android.contacts.logging.ScreenEvent;
+import com.android.contacts.util.ImplicitIntentsUtil;
+import com.android.contacts.zeroone.ZeroOneContactTools.DuplicateGroup;
+import com.android.contacts.zeroone.ZeroOneContactTools.NormalizeCandidate;
+import com.android.contacts.zeroone.ZeroOneContactTools.Person;
+
+import org.zeroone.support.appstyle.ZeroOnePalette;
+import org.zeroone.support.appstyle.ZeroOneUi;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * ZeroOne Contacts 2.0 Fix & Manage Hub:
- * - Multi-account Sync Hub (Google GMS, CardDAV/DAVx5, Local, SIM) + 1-tap Sync Now
- * - Smart Duplicate Scanner & Lossless Merger
- * - Batch 08xx -> +62 8xx Indonesian Number Normalizer
- * - Offline SAF .vcf Backup & Restore
- * - My Card QR vCard 3.0 Generator
- * - Live ZeroOne Appearance Controls (M3 Expressive <-> Soft Depth, AMOLED Pure Black)
- */
-public class ZeroOneManageActivity extends AppCompatActivity {
+/** One thing at a time to put in order: people saved twice, numbers, empty contacts, the backup. */
+public final class ZeroOneManageActivity extends Activity {
 
-    private static final int REQ_EXPORT_VCF = 9101;
-    private static final int REQ_IMPORT_VCF = 9102;
+    public static final int PAGE_TWICE = 0;
+    public static final int PAGE_NUMBERS = 1;
+    public static final int PAGE_WITHOUT = 2;
+    public static final int PAGE_BACKUP = 3;
+
+    private static final String EXTRA_PAGE = "page";
+    private static final int REQ_SAVE_AS = 7401;
+    private static final int REQ_OPEN = 7402;
 
     private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
     private final Handler mMain = new Handler(Looper.getMainLooper());
 
-    private LinearLayout mContainer;
-    private ScrollView mScroll;
-    private TextView mHeaderTitle;
-    private TextView mSyncTitle;
-    private TextView mSyncSubtitle;
-    private TextView mSyncBreakdown;
-    private TextView mSyncNowBtn;
+    private int mPage;
+    private TextView mTitle;
+    private TextView mCorner;
+    private LinearLayout mBody;
+    private LinearLayout mFoot;
 
-    private TextView mDupDesc;
-    private TextView mDupPreview;
-    private TextView mDupBtn;
+    private List<DuplicateGroup> mTwice = new ArrayList<>();
+    private int mAsked;
+    private List<NormalizeCandidate> mNumbers = new ArrayList<>();
+    private List<Person> mWithout = new ArrayList<>();
+    private final Set<Long> mChosen = new LinkedHashSet<>();
 
-    private TextView mNormDesc;
-    private TextView mNormPreview;
-    private TextView mNormBtn;
-
-    private View mSyncHeroCard;
-    private View mDupCard;
-    private View mNormCard;
-    private View mBackupCard;
-    private View mQrCard;
-    private View mAppearanceCard;
-    private Switch mAmoledSwitch;
-
-    private List<ZeroOneContactTools.DuplicateGroup> mDupGroups;
-    private List<ZeroOneContactTools.NormalizeCandidate> mNormCandidates;
-    private ZeroOneContactTools.MyCardInfo mMyCard;
+    public static Intent intent(Context context, int page) {
+        return new Intent(context, ZeroOneManageActivity.class).putExtra(EXTRA_PAGE, page);
+    }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
+    protected void onCreate(Bundle state) {
         setTheme(R.style.PeopleActivityTheme);
-        super.onCreate(savedInstanceState);
-        buildUi();
-        applyThemeAndSurfaces();
-        refreshAllData();
+        super.onCreate(state);
+        mPage = getIntent().getIntExtra(EXTRA_PAGE, PAGE_BACKUP);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(ZeroOnePalette.canvas(this));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(14f), dp(10f), dp(14f), dp(10f));
+        ImageView back = ZeroOneUi.iconButton(this, R.drawable.ic_zo_back,
+                getString(R.string.zo_back), ZeroOnePalette.surfaceMid(this),
+                ZeroOnePalette.textPrimary(this));
+        back.setOnClickListener(v -> finish());
+        header.addView(back);
+        mTitle = ZeroOneUi.text(this, "", 24f, ZeroOnePalette.textPrimary(this), true);
+        mTitle.setPadding(dp(14f), 0, dp(8f), 0);
+        mTitle.setAccessibilityHeading(true);
+        header.addView(mTitle, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        mCorner = ZeroOneUi.text(this, "", 14.5f, ZeroOnePalette.textSecondary(this), false);
+        header.addView(mCorner);
+        root.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        mBody = new LinearLayout(this);
+        mBody.setOrientation(LinearLayout.VERTICAL);
+        mBody.setPadding(dp(12f), dp(6f), dp(12f), dp(24f));
+        scroll.addView(mBody);
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        mFoot = new LinearLayout(this);
+        mFoot.setOrientation(LinearLayout.VERTICAL);
+        mFoot.setPadding(dp(14f), dp(8f), dp(14f), dp(8f));
+        root.addView(mFoot);
+
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(root);
+        ZeroOneContactsStyleEngine.applyActivityChrome(this);
+        int[] titles = {R.string.zo_twice_title, R.string.zo_numbers_title,
+                R.string.zo_without_title, R.string.zo_backup_title};
+        mTitle.setText(titles[mPage]);
+        setTitle(titles[mPage]);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        load();
     }
 
     @Override
@@ -94,624 +148,445 @@ public class ZeroOneManageActivity extends AppCompatActivity {
         mExecutor.shutdownNow();
     }
 
-    private void buildUi() {
-        mScroll = new ScrollView(this);
-        mScroll.setFillViewport(true);
-        mScroll.setVerticalScrollBarEnabled(false);
-
-        int pad = dp(16);
-        mContainer = new LinearLayout(this);
-        mContainer.setOrientation(LinearLayout.VERTICAL);
-        mContainer.setPadding(pad, dp(12), pad, dp(32));
-
-        // Top editorial header
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, dp(4), 0, dp(14));
-
-        TextView backBtn = new TextView(this);
-        backBtn.setText("←");
-        backBtn.setTextSize(20f);
-        backBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        backBtn.setGravity(Gravity.CENTER);
-        int backSize = dp(40);
-        ZeroOneContactsStyleEngine.applyPillSurface(backBtn, false);
-        backBtn.setTextColor(ZeroOneContactsStyleEngine.textPrimary(this));
-        backBtn.setOnClickListener(v -> finish());
-        LinearLayout.LayoutParams backLp = new LinearLayout.LayoutParams(backSize, backSize);
-        backLp.setMarginEnd(dp(12));
-        header.addView(backBtn, backLp);
-
-        mHeaderTitle = new TextView(this);
-        mHeaderTitle.setText(R.string.zo_manage_title);
-        mHeaderTitle.setTextSize(24f);
-        mHeaderTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        header.addView(mHeaderTitle, titleLp);
-
-        mContainer.addView(header);
-
-        // 1. Sync Hub Hero Card
-        mSyncHeroCard = buildSyncHeroCard();
-        mContainer.addView(mSyncHeroCard, cardLp());
-
-        // 2. Smart Duplicate Merger Card
-        mDupCard = buildDuplicateCard();
-        mContainer.addView(mDupCard, cardLp());
-
-        // 3. Batch +62 Normalizer Card
-        mNormCard = buildNormalizerCard();
-        mContainer.addView(mNormCard, cardLp());
-
-        // 4. Offline SAF .vcf Backup & Restore Card
-        mBackupCard = buildBackupCard();
-        mContainer.addView(mBackupCard, cardLp());
-
-        // 5. My Card QR vCard Card
-        mQrCard = buildMyQrCard();
-        mContainer.addView(mQrCard, cardLp());
-
-        // 6. ZeroOne Appearance Card
-        mAppearanceCard = buildAppearanceCard();
-        mContainer.addView(mAppearanceCard, cardLp());
-
-        mScroll.addView(mContainer, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        // The window is edge-to-edge: keep the header below the status bar / cutout and the last
-        // card above the gesture bar, while the background still runs under both.
-        final int padTop = dp(12);
-        final int padBottom = dp(32);
-        mScroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            android.graphics.Insets bars = insets.getInsets(
-                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            mContainer.setPadding(pad + bars.left, padTop + bars.top,
-                    pad + bars.right, padBottom + bars.bottom);
-            return insets;
-        });
-        setContentView(mScroll);
-    }
-
-    private View buildSyncHeroCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(18), dp(18), dp(18));
-
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout textCol = new LinearLayout(this);
-        textCol.setOrientation(LinearLayout.VERTICAL);
-        mSyncTitle = new TextView(this);
-        mSyncTitle.setText(R.string.zo_sync_hub_title);
-        mSyncTitle.setTextSize(16.5f);
-        mSyncTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        textCol.addView(mSyncTitle);
-
-        mSyncSubtitle = new TextView(this);
-        mSyncSubtitle.setText(R.string.zo_scanning);
-        mSyncSubtitle.setTextSize(12.5f);
-        mSyncSubtitle.setPadding(0, dp(3), 0, 0);
-        textCol.addView(mSyncSubtitle);
-        top.addView(textCol, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        mSyncNowBtn = new TextView(this);
-        mSyncNowBtn.setText(R.string.zo_sync_now);
-        mSyncNowBtn.setTextSize(12.5f);
-        mSyncNowBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        mSyncNowBtn.setPadding(dp(14), dp(9), dp(14), dp(9));
-        mSyncNowBtn.setOnClickListener(v -> {
-            mExecutor.execute(() -> {
-                int count = ZeroOneContactTools.triggerSyncNow(this);
-                mMain.post(() -> {
-                    Toast.makeText(this,
-                            count > 0 ? R.string.zo_sync_triggered : R.string.zo_sync_no_accounts,
-                            Toast.LENGTH_SHORT).show();
-                    refreshAllData();
+    private void load() {
+        Context app = getApplicationContext();
+        switch (mPage) {
+            case PAGE_TWICE:
+                run(() -> ZeroOneContactTools.scanDuplicateContacts(app), found -> {
+                    mTwice = found;
+                    mAsked = 0;
+                    showTwice();
                 });
-            });
-        });
-        top.addView(mSyncNowBtn);
-        card.addView(top);
-
-        mSyncBreakdown = new TextView(this);
-        mSyncBreakdown.setTextSize(12f);
-        mSyncBreakdown.setPadding(0, dp(10), 0, 0);
-        card.addView(mSyncBreakdown);
-
-        TextView accountsLink = new TextView(this);
-        accountsLink.setText(R.string.zo_sync_accounts_hint);
-        accountsLink.setTextSize(11.5f);
-        accountsLink.setPadding(0, dp(8), 0, 0);
-        accountsLink.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_SYNC_SETTINGS));
-            } catch (Exception ignored) {}
-        });
-        card.addView(accountsLink);
-
-        return card;
-    }
-
-    private View buildDuplicateCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(R.string.zo_dup_title);
-        title.setTextSize(15f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setTag("textPrimary");
-        col.addView(title);
-
-        mDupDesc = new TextView(this);
-        mDupDesc.setText(R.string.zo_scanning);
-        mDupDesc.setTextSize(12.5f);
-        mDupDesc.setTag("textSecondary");
-        mDupDesc.setPadding(0, dp(2), 0, 0);
-        col.addView(mDupDesc);
-        row.addView(col, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        mDupBtn = new TextView(this);
-        mDupBtn.setText(R.string.zo_dup_clean);
-        mDupBtn.setTextSize(12f);
-        mDupBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        mDupBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
-        mDupBtn.setOnClickListener(v -> {
-            if (mDupGroups == null || mDupGroups.isEmpty()) return;
-            mDupBtn.setEnabled(false);
-            final List<ZeroOneContactTools.DuplicateGroup> target = mDupGroups;
-            mExecutor.execute(() -> {
-                int merged = ZeroOneContactTools.mergeDuplicates(this, target);
-                mMain.post(() -> {
-                    Toast.makeText(this,
-                            getString(R.string.zo_dup_merged_toast, merged),
-                            Toast.LENGTH_SHORT).show();
-                    refreshAllData();
+                break;
+            case PAGE_NUMBERS:
+                run(() -> ZeroOneContactTools.scanLocalNumbers(app), found -> {
+                    mNumbers = found;
+                    showNumbers();
                 });
-            });
-        });
-        row.addView(mDupBtn);
-        card.addView(row);
-
-        mDupPreview = new TextView(this);
-        mDupPreview.setTextSize(12f);
-        mDupPreview.setTag("textSecondary");
-        mDupPreview.setPadding(0, dp(8), 0, 0);
-        mDupPreview.setVisibility(View.GONE);
-        card.addView(mDupPreview);
-
-        return card;
-    }
-
-    private View buildNormalizerCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(R.string.zo_norm_title);
-        title.setTextSize(15f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setTag("textPrimary");
-        col.addView(title);
-
-        mNormDesc = new TextView(this);
-        mNormDesc.setText(R.string.zo_scanning);
-        mNormDesc.setTextSize(12.5f);
-        mNormDesc.setTag("textSecondary");
-        mNormDesc.setPadding(0, dp(2), 0, 0);
-        col.addView(mNormDesc);
-        row.addView(col, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        mNormBtn = new TextView(this);
-        mNormBtn.setText(R.string.zo_norm_done);
-        mNormBtn.setTextSize(12f);
-        mNormBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        mNormBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
-        mNormBtn.setOnClickListener(v -> {
-            if (mNormCandidates == null || mNormCandidates.isEmpty()) return;
-            mNormBtn.setEnabled(false);
-            final List<ZeroOneContactTools.NormalizeCandidate> target = mNormCandidates;
-            mExecutor.execute(() -> {
-                int fixed = ZeroOneContactTools.applyNumberNormalization(this, target);
-                mMain.post(() -> {
-                    Toast.makeText(this,
-                            getString(R.string.zo_norm_fixed_toast, fixed),
-                            Toast.LENGTH_SHORT).show();
-                    refreshAllData();
+                break;
+            case PAGE_WITHOUT:
+                run(() -> ZeroOneContactTools.scanWithoutNumber(app), found -> {
+                    mWithout = found;
+                    showWithout();
                 });
-            });
-        });
-        row.addView(mNormBtn);
-        card.addView(row);
-
-        mNormPreview = new TextView(this);
-        mNormPreview.setTextSize(12f);
-        mNormPreview.setTag("textSecondary");
-        mNormPreview.setPadding(0, dp(8), 0, 0);
-        mNormPreview.setVisibility(View.GONE);
-        card.addView(mNormPreview);
-
-        return card;
+                break;
+            default:
+                run(() -> ZeroOneContactTools.countContacts(app), this::showBackup);
+                break;
+        }
     }
 
-    private View buildBackupCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-
-        TextView title = new TextView(this);
-        title.setText(R.string.zo_backup_title);
-        title.setTextSize(15f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setTag("textPrimary");
-        card.addView(title);
-
-        TextView desc = new TextView(this);
-        desc.setText(R.string.zo_backup_desc);
-        desc.setTextSize(12.5f);
-        desc.setTag("textSecondary");
-        desc.setPadding(0, dp(3), 0, dp(12));
-        card.addView(desc);
-
-        LinearLayout btns = new LinearLayout(this);
-        btns.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView exportBtn = new TextView(this);
-        exportBtn.setText(R.string.zo_backup_export);
-        exportBtn.setTextSize(12.5f);
-        exportBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        exportBtn.setGravity(Gravity.CENTER);
-        exportBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
-        exportBtn.setTag("pillActive");
-        exportBtn.setOnClickListener(v -> launchExportVcf());
-
-        TextView importBtn = new TextView(this);
-        importBtn.setText(R.string.zo_backup_import);
-        importBtn.setTextSize(12.5f);
-        importBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        importBtn.setGravity(Gravity.CENTER);
-        importBtn.setPadding(dp(12), dp(10), dp(12), dp(10));
-        importBtn.setTag("pillIdle");
-        importBtn.setOnClickListener(v -> launchImportVcf());
-
-        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp1.setMarginEnd(dp(8));
-        btns.addView(exportBtn, lp1);
-        btns.addView(importBtn, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        card.addView(btns);
-
-        return card;
+    private interface Work<T> {
+        T run();
     }
 
-    private View buildMyQrCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.HORIZONTAL);
-        card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView title = new TextView(this);
-        title.setText(R.string.zo_my_qr_title);
-        title.setTextSize(15f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setTag("textPrimary");
-        col.addView(title);
-
-        TextView desc = new TextView(this);
-        desc.setText(R.string.zo_my_qr_desc);
-        desc.setTextSize(12.5f);
-        desc.setTag("textSecondary");
-        desc.setPadding(0, dp(2), 0, 0);
-        col.addView(desc);
-        card.addView(col, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView qrBtn = new TextView(this);
-        qrBtn.setText(R.string.zo_qr_open);
-        qrBtn.setTextSize(12.5f);
-        qrBtn.setTypeface(null, android.graphics.Typeface.BOLD);
-        qrBtn.setPadding(dp(14), dp(9), dp(14), dp(9));
-        qrBtn.setTag("pillActive");
-        qrBtn.setOnClickListener(v -> {
-            String name = (mMyCard != null && !TextUtils.isEmpty(mMyCard.name))
-                    ? mMyCard.name : getString(R.string.zo_my_card_title);
-            String phone = mMyCard != null ? mMyCard.phone : "";
-            String email = mMyCard != null ? mMyCard.email : "";
-            ZeroOneQrDialog.show(this, name, phone, email);
-        });
-        card.addView(qrBtn);
-        return card;
+    private interface Done<T> {
+        void done(T result);
     }
 
-    private View buildAppearanceCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-
-        TextView title = new TextView(this);
-        title.setText(R.string.zo_appearance_title);
-        title.setTextSize(15f);
-        title.setTypeface(null, android.graphics.Typeface.BOLD);
-        title.setTag("textPrimary");
-        card.addView(title);
-
-        // UI style (moved here from the header pill), same control as in Gallery.
-        LinearLayout styleRow = new LinearLayout(this);
-        styleRow.setOrientation(LinearLayout.HORIZONTAL);
-        styleRow.setGravity(Gravity.CENTER_VERTICAL);
-        styleRow.setPadding(0, dp(10), 0, 0);
-        LinearLayout styleCol = new LinearLayout(this);
-        styleCol.setOrientation(LinearLayout.VERTICAL);
-        TextView styleTitle = new TextView(this);
-        styleTitle.setText(R.string.zo_soft_depth_title);
-        styleTitle.setTextSize(14f);
-        styleTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        styleTitle.setTag("textPrimary");
-        styleCol.addView(styleTitle);
-        TextView styleSub = new TextView(this);
-        styleSub.setText(R.string.zo_soft_depth_summary);
-        styleSub.setTextSize(12f);
-        styleSub.setTag("textSecondary");
-        styleCol.addView(styleSub);
-        styleRow.addView(styleCol, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch styleSwitch = new Switch(this);
-        styleSwitch.setChecked(ZeroOneContactsPrefs.isSoftDepth(this));
-        styleSwitch.setOnCheckedChangeListener((btn, checked) -> {
-            if (checked != ZeroOneContactsPrefs.isSoftDepth(this)) {
-                ZeroOneContactsPrefs.toggleUiStyle(this);
-            }
-            applyThemeAndSurfaces();
-        });
-        styleRow.addView(styleSwitch);
-        card.addView(styleRow);
-
-        LinearLayout amoledRow = new LinearLayout(this);
-        amoledRow.setOrientation(LinearLayout.HORIZONTAL);
-        amoledRow.setGravity(Gravity.CENTER_VERTICAL);
-        amoledRow.setPadding(0, dp(10), 0, 0);
-
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView amTitle = new TextView(this);
-        amTitle.setText(R.string.zo_amoled_title);
-        amTitle.setTextSize(14f);
-        amTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        amTitle.setTag("textPrimary");
-        col.addView(amTitle);
-
-        TextView amSub = new TextView(this);
-        amSub.setText(R.string.zo_amoled_summary);
-        amSub.setTextSize(12f);
-        amSub.setTag("textSecondary");
-        col.addView(amSub);
-        amoledRow.addView(col, new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        // Pure black is the system setting (Settings > Dark theme > Pure black): the switch
-        // only shows its state and the row opens that screen.
-        mAmoledSwitch = new Switch(this);
-        mAmoledSwitch.setChecked(ZeroOneContactsStyleEngine.isAmoled(this));
-        mAmoledSwitch.setClickable(false);
-        mAmoledSwitch.setFocusable(false);
-        amoledRow.addView(mAmoledSwitch);
-        amoledRow.setOnClickListener(v -> ZeroOneContactsStyleEngine.openPureBlackSettings(this));
-        card.addView(amoledRow);
-
-        return card;
-    }
-
-    private void refreshAllData() {
+    private <T> void run(Work<T> work, Done<T> done) {
         mExecutor.execute(() -> {
-            ZeroOneContactTools.SyncSummary sync = ZeroOneContactTools.inspectSyncAndAccounts(this);
-            List<ZeroOneContactTools.DuplicateGroup> dups =
-                    ZeroOneContactTools.scanDuplicateContacts(this);
-            List<ZeroOneContactTools.NormalizeCandidate> norms =
-                    ZeroOneContactTools.scanLocalNumbers(this);
-            ZeroOneContactTools.MyCardInfo myCard = ZeroOneContactTools.loadMyCard(this);
-
+            T result = work.run();
             mMain.post(() -> {
-                mDupGroups = dups;
-                mNormCandidates = norms;
-                mMyCard = myCard;
-
-                // Sync Hero
-                if (sync.googleAccounts > 0) {
-                    mSyncTitle.setText(sync.googleAutoSyncEnabled
-                            ? R.string.zo_sync_google_active
-                            : R.string.zo_sync_google_paused);
-                    mSyncSubtitle.setText(sync.primaryGoogleEmail != null
-                            ? sync.primaryGoogleEmail + " · GMS ContactsProvider"
-                            : getString(R.string.zo_sync_gms_sub));
-                } else if (sync.cardDavAccounts > 0) {
-                    mSyncTitle.setText(R.string.zo_sync_carddav_active);
-                    mSyncSubtitle.setText(R.string.zo_sync_carddav_sub);
-                } else {
-                    mSyncTitle.setText(R.string.zo_sync_local_only);
-                    mSyncSubtitle.setText(R.string.zo_sync_local_sub);
-                }
-                mSyncBreakdown.setText(getString(R.string.zo_sync_breakdown,
-                        sync.googleContacts, sync.cardDavContacts,
-                        sync.localContacts, sync.simContacts));
-
-                // Duplicates
-                if (dups.isEmpty()) {
-                    mDupDesc.setText(R.string.zo_dup_none);
-                    mDupBtn.setText(R.string.zo_dup_clean);
-                    mDupBtn.setEnabled(false);
-                    mDupPreview.setVisibility(View.GONE);
-                } else {
-                    mDupDesc.setText(getString(R.string.zo_dup_found, dups.size()));
-                    mDupBtn.setText(getString(R.string.zo_dup_merge_btn, dups.size()));
-                    mDupBtn.setEnabled(true);
-                    ZeroOneContactTools.DuplicateGroup sample = dups.get(0);
-                    mDupPreview.setText("• " + (sample.displayName != null ? sample.displayName : "?")
-                            + " (" + sample.samplePhone + ")");
-                    mDupPreview.setVisibility(View.VISIBLE);
-                }
-
-                // Normalizer
-                if (norms.isEmpty()) {
-                    mNormDesc.setText(R.string.zo_norm_none);
-                    mNormBtn.setText(R.string.zo_norm_done);
-                    mNormBtn.setEnabled(false);
-                    mNormPreview.setVisibility(View.GONE);
-                } else {
-                    mNormDesc.setText(getString(R.string.zo_norm_found, norms.size()));
-                    mNormBtn.setText(getString(R.string.zo_norm_fix_btn, norms.size()));
-                    mNormBtn.setEnabled(true);
-                    ZeroOneContactTools.NormalizeCandidate sample = norms.get(0);
-                    mNormPreview.setText("• " + sample.oldNumber + " → " + sample.newNumber);
-                    mNormPreview.setVisibility(View.VISIBLE);
-                }
-                applyThemeAndSurfaces();
+                if (!isDestroyed()) done.done(result);
             });
         });
     }
 
-    private void applyThemeAndSurfaces() {
-        ZeroOneContactsStyleEngine.applyActivityChrome(this);
-        mScroll.setBackgroundColor(ZeroOneContactsStyleEngine.windowBg(this));
-        mHeaderTitle.setTextColor(ZeroOneContactsStyleEngine.textPrimary(this));
-
-        ZeroOneContactsStyleEngine.applyHeroSurface(mSyncHeroCard, 26f);
-        int onHero = ZeroOneContactsStyleEngine.onPrimaryContainer(this);
-        mSyncTitle.setTextColor(onHero);
-        mSyncSubtitle.setTextColor(onHero);
-        mSyncBreakdown.setTextColor(onHero);
-        ZeroOneContactsStyleEngine.applyAccentTile(
-                mSyncNowBtn, ZeroOneContactsStyleEngine.primary(this), 999f);
-        mSyncNowBtn.setTextColor(ZeroOneContactsStyleEngine.onPrimary(this));
-
-        View[] cards = {mDupCard, mNormCard, mBackupCard, mQrCard, mAppearanceCard};
-        for (View c : cards) {
-            ZeroOneContactsStyleEngine.applyCardSurface(c, 24f);
-            recolorTaggedChildren(c);
-        }
-
-        styleCta(mDupBtn, mDupGroups != null && !mDupGroups.isEmpty());
-        styleCta(mNormBtn, mNormCandidates != null && !mNormCandidates.isEmpty());
+    private void clear() {
+        mBody.removeAllViews();
+        mFoot.removeAllViews();
+        mCorner.setText("");
     }
 
-    private void styleCta(TextView btn, boolean actionable) {
-        if (actionable) {
-            ZeroOneContactsStyleEngine.applyAccentTile(
-                    btn, ZeroOneContactsStyleEngine.primary(this), 999f);
-            btn.setTextColor(ZeroOneContactsStyleEngine.onPrimary(this));
-        } else {
-            ZeroOneContactsStyleEngine.applyPillSurface(btn, false);
-            btn.setTextColor(ZeroOneContactsStyleEngine.successText(this));
-        }
+    private void showDone(int title) {
+        clear();
+        LinearLayout page = ZeroOneUi.empty(this, R.drawable.ic_zo_check, getString(title), null,
+                getString(R.string.zo_done), v -> finish());
+        page.setPadding(dp(36f), dp(96f), dp(36f), dp(24f));
+        mBody.addView(page);
     }
 
-    private void recolorTaggedChildren(View view) {
-        Object tag = view.getTag();
-        if (view instanceof TextView && tag instanceof String) {
-            TextView tv = (TextView) view;
-            switch ((String) tag) {
-                case "textPrimary":
-                    tv.setTextColor(ZeroOneContactsStyleEngine.textPrimary(this));
-                    break;
-                case "textSecondary":
-                    tv.setTextColor(ZeroOneContactsStyleEngine.textSecondary(this));
-                    break;
-                case "pillActive":
-                    ZeroOneContactsStyleEngine.applyPillSurface(tv, true);
-                    tv.setTextColor(ZeroOneContactsStyleEngine.onPrimaryContainer(this));
-                    break;
-                case "pillIdle":
-                    ZeroOneContactsStyleEngine.applyPillSurface(tv, false);
-                    tv.setTextColor(ZeroOneContactsStyleEngine.textPrimary(this));
-                    break;
-                default:
-                    break;
+    // People who are saved twice
+
+    private void showTwice() {
+        if (mAsked >= mTwice.size()) {
+            showDone(R.string.zo_twice_none);
+            return;
+        }
+        clear();
+        DuplicateGroup group = mTwice.get(mAsked);
+        mCorner.setText(getString(R.string.zo_twice_of, mAsked + 1, mTwice.size()));
+
+        LinearLayout side = null;
+        for (int i = 0; i < group.people.size(); i++) {
+            if (i % 2 == 0) {
+                side = new LinearLayout(this);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                params.bottomMargin = dp(8f);
+                mBody.addView(side, params);
             }
+            side.addView(portrait(group.people.get(i)), ZeroOneUi.share(this));
         }
-        if (view instanceof ViewGroup) {
-            ViewGroup vg = (ViewGroup) view;
-            for (int i = 0; i < vg.getChildCount(); i++) {
-                recolorTaggedChildren(vg.getChildAt(i));
-            }
+
+        ImageView down = new ImageView(this);
+        down.setImageResource(R.drawable.ic_zo_down);
+        down.setImageTintList(ColorStateList.valueOf(ZeroOnePalette.textSecondary(this)));
+        down.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams downParams = new LinearLayout.LayoutParams(dp(28f), dp(28f));
+        downParams.gravity = Gravity.CENTER_HORIZONTAL;
+        downParams.topMargin = dp(6f);
+        downParams.bottomMargin = dp(14f);
+        mBody.addView(down, downParams);
+
+        // The provider keeps the longest name and all that is saved about each of them
+        Person best = group.people.get(0);
+        for (Person person : group.people) {
+            if (length(person.name) > length(best.name)) best = person;
+        }
+        LinearLayout result = card(null);
+        result.setBackground(ZeroOneUi.shape(ZeroOnePalette.primaryContainer(this), dp(24f)));
+        result.addView(photo(best, 48f));
+        result.addView(words(best.name, best.phone, ZeroOnePalette.onPrimaryContainer(this),
+                ZeroOnePalette.onPrimaryContainer(this)));
+        mBody.addView(result, wide(0f));
+        TextView why = ZeroOneUi.text(this, getString(R.string.zo_twice_lossless), 14.5f,
+                ZeroOnePalette.textSecondary(this), false);
+        why.setPadding(dp(8f), dp(12f), dp(8f), 0);
+        mBody.addView(why);
+
+        addFoot(R.string.zo_twice_merge, true, v -> {
+            v.setEnabled(false);
+            Context app = getApplicationContext();
+            run(() -> ZeroOneContactTools.mergeDuplicates(app, Collections.singletonList(group)),
+                    merged -> {
+                        if (merged == 0) {
+                            Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT)
+                                    .show();
+                            v.setEnabled(true);
+                        } else {
+                            next();
+                        }
+                    });
+        });
+        addFoot(R.string.zo_twice_keep, false, v -> {
+            ZeroOneContactsPrefs.keepApart(this, group.key);
+            next();
+        });
+    }
+
+    private void next() {
+        mAsked++;
+        showTwice();
+    }
+
+    private static int length(String text) {
+        return text == null ? 0 : text.length();
+    }
+
+    private View portrait(Person person) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(12f), dp(16f), dp(12f), dp(16f));
+        card.setBackground(ZeroOneUi.pressable(this, ZeroOnePalette.surfaceLow(this), 24f));
+        card.setOnClickListener(v -> openPerson(person));
+        card.addView(photo(person, 60f));
+        TextView name = ZeroOneUi.text(this, person.name, 16.5f,
+                ZeroOnePalette.textPrimary(this), true);
+        name.setGravity(Gravity.CENTER);
+        name.setPadding(0, dp(10f), 0, 0);
+        card.addView(name);
+        card.addView(ZeroOneUi.text(this, person.phone, 14.5f,
+                ZeroOnePalette.textSecondary(this), false));
+        int[] sources = {R.string.zo_badge_local, R.string.zo_badge_google,
+                R.string.zo_badge_carddav, R.string.zo_badge_sim};
+        card.addView(ZeroOneUi.text(this, getString(sources[person.source]), 14.5f,
+                ZeroOnePalette.textSecondary(this), false));
+        return card;
+    }
+
+    // Numbers without a country code
+
+    private void showNumbers() {
+        if (mNumbers.isEmpty()) {
+            showDone(R.string.zo_numbers_none);
+            return;
+        }
+        clear();
+        mCorner.setText(String.valueOf(mNumbers.size()));
+        TextView why = ZeroOneUi.text(this, getString(R.string.zo_numbers_why), 15f,
+                ZeroOnePalette.textSecondary(this), false);
+        why.setPadding(dp(8f), 0, dp(8f), dp(12f));
+        mBody.addView(why);
+        for (NormalizeCandidate candidate : mNumbers) {
+            LinearLayout card = card(null);
+            card.addView(words(candidate.displayName,
+                    getString(R.string.zo_numbers_change, candidate.oldNumber, candidate.newNumber),
+                    ZeroOnePalette.textPrimary(this), ZeroOnePalette.textSecondary(this)));
+            mBody.addView(card, wide(7f));
+        }
+        addFoot(R.string.zo_numbers_all, true, v -> {
+            v.setEnabled(false);
+            Context app = getApplicationContext();
+            List<NormalizeCandidate> all = mNumbers;
+            run(() -> ZeroOneContactTools.applyNumberNormalization(app, all), changed -> {
+                if (changed == 0) {
+                    Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+                    v.setEnabled(true);
+                    return;
+                }
+                showDone(R.string.zo_numbers_none);
+                addFoot(R.string.zo_undo, false, undo -> {
+                    List<NormalizeCandidate> back = new ArrayList<>();
+                    for (NormalizeCandidate candidate : all) {
+                        NormalizeCandidate old = new NormalizeCandidate();
+                        old.dataId = candidate.dataId;
+                        old.newNumber = candidate.oldNumber;
+                        back.add(old);
+                    }
+                    run(() -> ZeroOneContactTools.applyNumberNormalization(app, back),
+                            count -> load());
+                });
+            });
+        });
+    }
+
+    // Contacts with neither a number nor a mail address
+
+    private void showWithout() {
+        if (mWithout.isEmpty()) {
+            showDone(R.string.zo_without_none);
+            return;
+        }
+        clear();
+        Set<Long> there = new LinkedHashSet<>();
+        for (Person person : mWithout) {
+            there.add(person.contactId);
+            LinearLayout card = card(v -> openPerson(person));
+            card.addView(photo(person, 48f));
+            card.addView(words(TextUtils.isEmpty(person.name)
+                            ? getString(R.string.missing_name) : person.name, null,
+                    ZeroOnePalette.textPrimary(this), 0));
+            CheckBox box = new CheckBox(this);
+            box.setChecked(mChosen.contains(person.contactId));
+            box.setContentDescription(getString(R.string.zo_without_choose, person.name));
+            box.setOnCheckedChangeListener((button, on) -> {
+                if (on) mChosen.add(person.contactId);
+                else mChosen.remove(person.contactId);
+                showWithoutFoot();
+            });
+            card.addView(box);
+            mBody.addView(card, wide(7f));
+        }
+        mChosen.retainAll(there);
+        showWithoutFoot();
+    }
+
+    private void showWithoutFoot() {
+        mFoot.removeAllViews();
+        if (mChosen.isEmpty()) return;
+        int count = mChosen.size();
+        TextView delete = addFoot(0, true, v -> new AlertDialog.Builder(this)
+                .setMessage(getString(R.string.zo_without_delete_ask, count))
+                .setPositiveButton(R.string.zo_delete, (dialog, which) -> {
+                    long[] ids = new long[mChosen.size()];
+                    List<String> names = new ArrayList<>();
+                    int i = 0;
+                    for (Person person : mWithout) {
+                        if (!mChosen.contains(person.contactId)) continue;
+                        ids[i++] = person.contactId;
+                        names.add(person.name);
+                    }
+                    ContactSaveService.startService(this,
+                            ContactSaveService.createDeleteMultipleContactsIntent(
+                                    this, ids, names.toArray(new String[0])));
+                    mWithout.removeIf(person -> mChosen.contains(person.contactId));
+                    mChosen.clear();
+                    showWithout();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show());
+        delete.setText(getString(R.string.zo_without_delete, count));
+        delete.setTextColor(ZeroOnePalette.danger(this));
+        delete.setBackground(ZeroOneUi.pressable(
+                this, ZeroOnePalette.dangerContainer(this), 24f));
+    }
+
+    // Backup
+
+    private void showBackup(int count) {
+        clear();
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18f), dp(18f), dp(18f), dp(16f));
+        card.setBackground(ZeroOneUi.shape(ZeroOnePalette.surfaceLow(this), dp(24f)));
+        card.addView(ZeroOneUi.text(this, getString(R.string.zo_backup_count, count), 23f,
+                ZeroOnePalette.textPrimary(this), true));
+        long last = ZeroOneContactsPrefs.getLastBackup(this);
+        TextView when = ZeroOneUi.text(this, last == 0 ? getString(R.string.zo_backup_never)
+                        : getString(R.string.zo_backup_last_in, ZeroOneTidyPanel.ago(last),
+                                ZeroOneBackup.FOLDER), 14.5f,
+                ZeroOnePalette.textSecondary(this), false);
+        when.setPadding(0, dp(3f), 0, dp(14f));
+        card.addView(when);
+        TextView save = ZeroOneUi.button(this, getString(R.string.zo_backup_now), true);
+        save.setEnabled(count > 0);
+        save.setAlpha(count > 0 ? 1f : 0.4f);
+        save.setOnClickListener(v -> {
+            v.setEnabled(false);
+            save.setText(R.string.zo_backup_busy);
+            Context app = getApplicationContext();
+            run(() -> ZeroOneBackup.saveNow(app), written -> {
+                Toast.makeText(this, written > 0
+                        ? getString(R.string.zo_backup_exported, written)
+                        : getString(R.string.zo_action_failed), Toast.LENGTH_LONG).show();
+                load();
+            });
+        });
+        card.addView(save, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mBody.addView(card, wide(8f));
+
+        Switch monthly = new Switch(this);
+        monthly.setChecked(ZeroOneContactsPrefs.isMonthlyBackup(this));
+        monthly.setClickable(false);
+        monthly.setFocusable(false);
+        mBody.addView(ZeroOneUi.row(this, R.drawable.ic_zo_calendar,
+                getString(R.string.zo_backup_monthly), getString(R.string.zo_backup_monthly_text),
+                monthly, v -> {
+                    monthly.toggle();
+                    ZeroOneBackup.setMonthly(this, monthly.isChecked());
+                }));
+        mBody.addView(ZeroOneUi.row(this, R.drawable.ic_zo_save,
+                getString(R.string.zo_backup_elsewhere),
+                getString(R.string.zo_backup_elsewhere_text), null, v -> saveAs()));
+        mBody.addView(ZeroOneUi.row(this, R.drawable.ic_zo_open_file,
+                getString(R.string.zo_backup_import), getString(R.string.zo_backup_import_text),
+                null, v -> openFile(this, REQ_OPEN)));
+    }
+
+    private void saveAs() {
+        String day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date());
+        start(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("text/x-vcard")
+                .putExtra(Intent.EXTRA_TITLE, "contacts-" + day + ".vcf"), REQ_SAVE_AS);
+    }
+
+    /** Asks for a file with contacts. The owner hands the answer to {@link #importFile}. */
+    static void openFile(Activity activity, int request) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                        "text/x-vcard", "text/vcard", "application/octet-stream"});
+        try {
+            activity.startActivityForResult(intent, request);
+        } catch (RuntimeException e) {
+            Toast.makeText(activity, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void launchExportVcf() {
-        String ts = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/x-vcard");
-        intent.putExtra(Intent.EXTRA_TITLE, "zeroone-contacts-" + ts + ".vcf");
-        startActivityForResult(intent, REQ_EXPORT_VCF);
-    }
-
-    private void launchImportVcf() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                new String[]{"text/x-vcard", "text/vcard", "application/octet-stream"});
-        startActivityForResult(intent, REQ_IMPORT_VCF);
+    static void importFile(Activity activity, Uri file) {
+        try {
+            activity.startActivity(new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(file, "text/x-vcard")
+                    .setPackage(activity.getPackageName())
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch (RuntimeException e) {
+            Toast.makeText(activity, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        if (requestCode == REQ_EXPORT_VCF) {
-            mExecutor.execute(() -> {
-                int count = ZeroOneContactTools.exportAllToVCardUri(this, uri);
-                mMain.post(() -> Toast.makeText(this,
-                        count >= 0
-                                ? getString(R.string.zo_backup_exported, count)
-                                : getString(R.string.zo_action_failed),
-                        Toast.LENGTH_LONG).show());
-            });
-        } else if (requestCode == REQ_IMPORT_VCF) {
-            Intent viewVcf = new Intent(Intent.ACTION_VIEW);
-            viewVcf.setDataAndType(uri, "text/x-vcard");
-            viewVcf.setPackage(getPackageName());
-            viewVcf.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try {
-                startActivity(viewVcf);
-            } catch (Exception e) {
-                Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
-            }
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        Uri file = result == RESULT_OK && data != null ? data.getData() : null;
+        if (file == null) return;
+        if (request == REQ_OPEN) {
+            importFile(this, file);
+        } else if (request == REQ_SAVE_AS) {
+            Context app = getApplicationContext();
+            run(() -> ZeroOneContactTools.exportAllToVCardUri(app, file), written ->
+                    Toast.makeText(this, written >= 0
+                            ? getString(R.string.zo_backup_exported, written)
+                            : getString(R.string.zo_action_failed), Toast.LENGTH_LONG).show());
         }
     }
 
-    private LinearLayout.LayoutParams cardLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(12);
-        return lp;
+    // Pieces
+
+    private void start(Intent intent, int request) {
+        try {
+            startActivityForResult(intent, request);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 
-    private int dp(float v) {
-        return Math.round(ZeroOneContactsStyleEngine.dp(this, v));
+    private void openPerson(Person person) {
+        Uri uri = ContactsContract.Contacts.getLookupUri(person.contactId, person.lookupKey);
+        if (uri != null) {
+            ImplicitIntentsUtil.startQuickContact(this, uri, ScreenEvent.ScreenType.UNKNOWN);
+        }
+    }
+
+    private LinearLayout card(View.OnClickListener listener) {
+        LinearLayout card = new LinearLayout(this);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14f), dp(12f), dp(14f), dp(12f));
+        card.setBackground(ZeroOneUi.pressable(this, ZeroOnePalette.surfaceLow(this), 24f));
+        if (listener != null) {
+            card.setOnClickListener(listener);
+            card.setFocusable(true);
+        }
+        return card;
+    }
+
+    private LinearLayout.LayoutParams wide(float bottom) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(bottom);
+        return params;
+    }
+
+    private View photo(Person person, float size) {
+        ImageView view = new ImageView(this);
+        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ZeroOneUi.round(view, size * 0.33f);
+        ContactPhotoManager.getInstance(this).loadThumbnail(view, person.photoId, false, false,
+                new ContactPhotoManager.DefaultImageRequest(person.name, person.lookupKey, false));
+        view.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
+        return view;
+    }
+
+    private View words(CharSequence title, CharSequence text, int titleColor, int textColor) {
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(13f), 0, dp(8f), 0);
+        words.addView(ZeroOneUi.text(this, title, 17f, titleColor, true));
+        if (!TextUtils.isEmpty(text)) {
+            words.addView(ZeroOneUi.text(this, text, 14.5f, textColor, false));
+        }
+        words.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return words;
+    }
+
+    private TextView addFoot(int label, boolean primary, View.OnClickListener listener) {
+        TextView button = ZeroOneUi.button(this, label == 0 ? "" : getString(label), primary);
+        button.setMinHeight(dp(54f));
+        button.setOnClickListener(listener);
+        LinearLayout.LayoutParams params = wide(0f);
+        params.topMargin = dp(8f);
+        mFoot.addView(button, params);
+        return button;
+    }
+
+    private int dp(float value) {
+        return ZeroOneUi.dp(this, value);
     }
 }

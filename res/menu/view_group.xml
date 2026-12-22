@@ -19,7 +19,7 @@
 
     <item
         android:id="@+id/menu_add"
-        android:icon="@drawable/quantum_ic_person_add_vd_theme_24"
+        android:icon="@drawable/ic_zo_person_add"
         android:title="@string/menu_addToGroup"
         contacts:showAsAction="ifRoom" />
 

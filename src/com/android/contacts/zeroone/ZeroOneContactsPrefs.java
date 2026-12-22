@@ -9,6 +9,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.text.TextUtils;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * SharedPreferences store for ZeroOne Contacts 2.0 visual variants and smart utilities.
  */
@@ -21,7 +24,9 @@ public final class ZeroOneContactsPrefs {
 
     private static final String KEY_UI_STYLE = "ui_style";
     private static final String KEY_SIM_PREFIX = "pref_sim_";
-    private static final String KEY_COUNTRY_PREFIX = "country_prefix";
+    private static final String KEY_KEPT_APART = "zo_kept_apart";
+    private static final String KEY_MONTHLY_BACKUP = "zo_monthly_backup";
+    private static final String KEY_LAST_BACKUP = "zo_last_backup";
 
     private ZeroOneContactsPrefs() {}
 
@@ -50,15 +55,33 @@ public final class ZeroOneContactsPrefs {
         return next;
     }
 
-    public static String getCountryPrefix(Context context) {
-        return prefs(context).getString(KEY_COUNTRY_PREFIX, "+62");
+    /** Numbers whose contacts are different people, as the user said. */
+    public static Set<String> getKeptApart(Context context) {
+        Set<String> kept = prefs(context).getStringSet(KEY_KEPT_APART, null);
+        return kept == null ? new HashSet<>() : new HashSet<>(kept);
     }
 
-    public static void setCountryPrefix(Context context, String prefix) {
-        if (TextUtils.isEmpty(prefix)) {
-            prefix = "+62";
-        }
-        prefs(context).edit().putString(KEY_COUNTRY_PREFIX, prefix.trim()).apply();
+    public static void keepApart(Context context, String key) {
+        Set<String> kept = getKeptApart(context);
+        kept.add(key);
+        prefs(context).edit().putStringSet(KEY_KEPT_APART, kept).apply();
+    }
+
+    public static boolean isMonthlyBackup(Context context) {
+        return prefs(context).getBoolean(KEY_MONTHLY_BACKUP, false);
+    }
+
+    public static void setMonthlyBackup(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_MONTHLY_BACKUP, on).apply();
+    }
+
+    /** When the contacts were last written to a file, or 0. */
+    public static long getLastBackup(Context context) {
+        return prefs(context).getLong(KEY_LAST_BACKUP, 0L);
+    }
+
+    public static void setLastBackup(Context context, long time) {
+        prefs(context).edit().putLong(KEY_LAST_BACKUP, time).apply();
     }
 
     /**

@@ -54,6 +54,13 @@
         android:title="@string/display_options_phonetic_name_fields"
         android:dialogTitle="@string/display_options_phonetic_name_fields"/>
 
+    <SwitchPreference
+        android:icon="@null"
+        android:key="zo_soft_depth"
+        android:persistent="false"
+        android:title="@string/zo_soft_depth_title"
+        android:summary="@string/zo_soft_depth_summary" />
+
     <Preference
         android:icon="@null"
         android:key="import"

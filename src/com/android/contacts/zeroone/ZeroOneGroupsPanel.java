@@ -1,50 +1,66 @@
 /*
- * SPDX-FileCopyrightText: 2026 ZeroOne-OS
+ * SPDX-FileCopyrightText: 2026 ZeroOne OS
  * SPDX-License-Identifier: Apache-2.0
  */
 
 package com.android.contacts.zeroone;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
-import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.ContactsContract.CommonDataKinds.GroupMembership;
+import android.provider.ContactsContract.Data;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import com.android.contacts.ContactPhotoManager;
 import com.android.contacts.GroupListLoader;
 import com.android.contacts.R;
 import com.android.contacts.group.GroupListItem;
 import com.android.contacts.group.GroupUtil;
 
+import org.zeroone.support.appstyle.ZeroOneDockInsets;
+import org.zeroone.support.appstyle.ZeroOnePalette;
+import org.zeroone.support.appstyle.ZeroOneUi;
+
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * The Groups tab: a page of group cards with a "New group" action, shown over the contact list.
- *
- * <p>It replaces the old behaviour of opening the AOSP navigation drawer (labels, accounts and
- * settings in one long list). Opening a group still uses the existing group members screen.
- */
+/** The page with groups. A group can be written to as a whole, without opening it. */
 public final class ZeroOneGroupsPanel {
     private static final String TAG = "ZeroOneGroupsPanel";
+    private static final int FACES = 3;
 
     public interface Callbacks {
         void onOpenGroup(long groupId);
         void onCreateGroup();
+    }
+
+    private static final class Face {
+        long contactId;
+        long photoId;
+        String name;
+        String lookupKey;
     }
 
     private final Activity mActivity;
@@ -55,6 +71,7 @@ public final class ZeroOneGroupsPanel {
     private final ScrollView mScroll;
     private final LinearLayout mContainer;
     private List<GroupListItem> mGroups = new ArrayList<>();
+    private Map<Long, List<Face>> mFaces = new LinkedHashMap<>();
     private boolean mLoaded;
     private int mLoadGeneration;
 
@@ -63,19 +80,21 @@ public final class ZeroOneGroupsPanel {
         mCallbacks = callbacks;
         mScroll = new ScrollView(activity);
         mScroll.setClipToPadding(false);
+        mScroll.setVerticalScrollBarEnabled(false);
         mScroll.setFillViewport(true);
         mScroll.setVisibility(View.GONE);
         mContainer = new LinearLayout(activity);
         mContainer.setOrientation(LinearLayout.VERTICAL);
-        mContainer.setPadding(dp(14), dp(8), dp(14), dp(16));
+        mContainer.setPadding(dp(12f), dp(4f), dp(12f), dp(16f));
         mScroll.addView(mContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    /** Adds the panel on top of {@code host} (the contact list container), hidden. */
-    public void attachTo(FrameLayout host) {
+    /** Adds the page on top of {@code host}, hidden. */
+    public void attachTo(FrameLayout host, View dock) {
         host.addView(mScroll, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ZeroOneDockInsets.keepClearOfDock(mScroll, dock, dp(16f), 12f);
     }
 
     public boolean isShown() {
@@ -110,189 +129,205 @@ public final class ZeroOneGroupsPanel {
         final int generation = ++mLoadGeneration;
         mExecutor.execute(() -> {
             List<GroupListItem> groups = new ArrayList<>();
+            Map<Long, List<Face>> faces = new LinkedHashMap<>();
             try (Cursor c = new GroupListLoader(app).loadInBackground()) {
-                if (c != null) {
-                    int i = 0;
-                    while (c.moveToNext()) {
-                        groups.add(GroupUtil.getGroupListItem(c, i++));
-                    }
+                int i = 0;
+                while (c != null && c.moveToNext()) {
+                    groups.add(GroupUtil.getGroupListItem(c, i++));
                 }
+                faces.putAll(members(app));
             } catch (RuntimeException e) {
                 Log.w(TAG, "Loading groups failed", e);
             }
             mMain.post(() -> {
                 if (generation != mLoadGeneration || mActivity.isDestroyed()) return;
                 mGroups = groups;
+                mFaces = faces;
                 mLoaded = true;
                 render();
             });
         });
     }
 
+    /** Who is in which group. */
+    private static Map<Long, List<Face>> members(Context context) {
+        Map<Long, List<Face>> groups = new LinkedHashMap<>();
+        Map<Long, Set<Long>> seen = new LinkedHashMap<>();
+        try (Cursor c = context.getContentResolver().query(Data.CONTENT_URI, new String[] {
+                GroupMembership.GROUP_ROW_ID, Data.CONTACT_ID, Data.PHOTO_ID,
+                Data.DISPLAY_NAME_PRIMARY, Data.LOOKUP_KEY,
+        }, Data.MIMETYPE + "=?", new String[] {GroupMembership.CONTENT_ITEM_TYPE},
+                Data.SORT_KEY_PRIMARY)) {
+            while (c != null && c.moveToNext()) {
+                long group = c.getLong(0);
+                if (!seen.computeIfAbsent(group, k -> new HashSet<>()).add(c.getLong(1))) continue;
+                Face face = new Face();
+                face.contactId = c.getLong(1);
+                face.photoId = c.getLong(2);
+                face.name = c.getString(3);
+                face.lookupKey = c.getString(4);
+                groups.computeIfAbsent(group, k -> new ArrayList<>()).add(face);
+            }
+        }
+        return groups;
+    }
+
     private void render() {
-        Context ctx = mActivity;
         mContainer.removeAllViews();
-        mScroll.setBackgroundColor(ZeroOneContactsStyleEngine.windowBg(ctx));
-
-        // Header
-        TextView title = new TextView(ctx);
-        title.setText(R.string.zo_nav_groups);
-        title.setTextSize(22f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setTextColor(ZeroOneContactsStyleEngine.textPrimary(ctx));
-        title.setPadding(dp(4), dp(4), dp(4), 0);
-        mContainer.addView(title);
-
-        TextView count = new TextView(ctx);
-        count.setText(mLoaded
-                ? ctx.getResources().getQuantityString(
-                        R.plurals.zo_groups_count, mGroups.size(), mGroups.size())
-                : ctx.getString(R.string.zo_groups_loading));
-        count.setTextSize(13f);
-        count.setTextColor(ZeroOneContactsStyleEngine.textSecondary(ctx));
-        count.setPadding(dp(4), dp(2), dp(4), dp(12));
-        mContainer.addView(count);
-
-        // New group
-        mContainer.addView(buildCreateCard(ctx), cardLp(12));
-
+        mScroll.setBackgroundColor(ZeroOnePalette.canvas(mActivity));
         if (!mLoaded) return;
-
         if (mGroups.isEmpty()) {
-            TextView empty = new TextView(ctx);
-            empty.setText(R.string.zo_groups_empty);
-            empty.setTextSize(14f);
-            empty.setGravity(Gravity.CENTER);
-            empty.setTextColor(ZeroOneContactsStyleEngine.textSecondary(ctx));
-            empty.setPadding(dp(24), dp(32), dp(24), dp(32));
-            mContainer.addView(empty);
+            LinearLayout page = ZeroOneUi.empty(mActivity, R.drawable.ic_zo_groups,
+                    mActivity.getString(R.string.zo_groups_none),
+                    mActivity.getString(R.string.zo_groups_empty),
+                    mActivity.getString(R.string.zo_groups_create),
+                    v -> mCallbacks.onCreateGroup());
+            page.setPadding(dp(36f), dp(96f), dp(36f), dp(24f));
+            mContainer.addView(page);
             return;
         }
-
         // Show the account only when groups come from more than one account.
         Set<String> accounts = new HashSet<>();
         for (GroupListItem g : mGroups) accounts.add(g.getAccountType() + "/" + g.getAccountName());
-        boolean showAccount = accounts.size() > 1;
-
-        for (int i = 0; i < mGroups.size(); i++) {
-            mContainer.addView(buildGroupCard(ctx, mGroups.get(i), i, showAccount), cardLp(8));
+        for (GroupListItem group : mGroups) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = dp(8f);
+            mContainer.addView(card(group, accounts.size() > 1), params);
         }
     }
 
-    private View buildCreateCard(Context ctx) {
-        LinearLayout card = row(ctx);
-        ZeroOneContactsStyleEngine.applyHeroSurface(card, 24f);
-        int onHero = ZeroOneContactsStyleEngine.onPrimaryContainer(ctx);
+    private View card(GroupListItem group, boolean showAccount) {
+        List<Face> faces = mFaces.getOrDefault(group.getGroupId(), new ArrayList<>());
+        LinearLayout card = new LinearLayout(mActivity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16f), dp(16f), dp(14f), dp(14f));
+        card.setBackground(ZeroOneUi.pressable(
+                mActivity, ZeroOnePalette.surfaceLow(mActivity), 24f));
+        card.setFocusable(true);
+        card.setOnClickListener(v -> mCallbacks.onOpenGroup(group.getGroupId()));
 
-        TextView plus = tile(ctx, "+", ZeroOneContactsStyleEngine.primary(ctx),
-                ZeroOneContactsStyleEngine.onPrimary(ctx));
-        plus.setTextSize(22f);
-        card.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout top = new LinearLayout(mActivity);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout words = new LinearLayout(mActivity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        String title = TextUtils.isEmpty(group.getTitle()) ? "?" : group.getTitle();
+        TextView name = ZeroOneUi.text(mActivity, title, 19f,
+                ZeroOnePalette.textPrimary(mActivity), true);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        words.addView(name);
+        String people = mActivity.getResources().getQuantityString(
+                R.plurals.zo_group_members, faces.size(), faces.size());
+        words.addView(ZeroOneUi.text(mActivity,
+                showAccount && !TextUtils.isEmpty(group.getAccountName())
+                        ? people + ", " + group.getAccountName() : people, 14.5f,
+                ZeroOnePalette.textSecondary(mActivity), false));
+        top.addView(words, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        for (int i = 0; i < Math.min(FACES, faces.size()); i++) {
+            top.addView(face(faces.get(i)), faceParams(i));
+        }
+        card.addView(top);
 
-        card.addView(texts(ctx, ctx.getString(R.string.zo_groups_create),
-                ctx.getString(R.string.zo_groups_create_sub), onHero, onHero), textLp());
-
-        card.setOnClickListener(v -> {
-            if (mCallbacks != null) mCallbacks.onCreateGroup();
-        });
+        if (!faces.isEmpty()) {
+            LinearLayout buttons = new LinearLayout(mActivity);
+            buttons.setPadding(0, dp(14f), 0, 0);
+            Set<Long> ids = new HashSet<>();
+            for (Face face : faces) ids.add(face.contactId);
+            addButton(buttons, R.string.zo_group_message, v -> write(ids, false));
+            addButton(buttons, R.string.zo_group_mail, v -> write(ids, true));
+            card.addView(buttons, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         return card;
     }
 
-    private View buildGroupCard(Context ctx, GroupListItem group, int index, boolean showAccount) {
-        LinearLayout card = row(ctx);
-        ZeroOneContactsStyleEngine.applyCardSurface(card, 22f);
+    private void addButton(LinearLayout row, int label, View.OnClickListener listener) {
+        TextView button = ZeroOneUi.button(mActivity, mActivity.getString(label), false);
+        button.setPadding(dp(8f), dp(6f), dp(8f), dp(6f));
+        button.setOnClickListener(listener);
+        row.addView(button, ZeroOneUi.share(mActivity));
+    }
 
-        String name = TextUtils.isEmpty(group.getTitle()) ? "?" : group.getTitle();
-        boolean alt = index % 2 == 1;
-        TextView initial = tile(ctx, name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(),
-                alt ? ZeroOneContactsStyleEngine.tertiaryContainer(ctx)
-                        : ZeroOneContactsStyleEngine.primaryContainer(ctx),
-                alt ? ZeroOneContactsStyleEngine.onTertiaryContainer(ctx)
-                        : ZeroOneContactsStyleEngine.onPrimaryContainer(ctx));
-        card.addView(initial, new LinearLayout.LayoutParams(dp(44), dp(44)));
+    private View face(Face face) {
+        ImageView view = new ImageView(mActivity);
+        view.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        int edge = dp(2f);
+        view.setPadding(edge, edge, edge, edge);
+        view.setBackground(ZeroOneUi.shape(ZeroOnePalette.surfaceLow(mActivity), dp(14f)));
+        ZeroOneUi.round(view, 14f);
+        ContactPhotoManager.getInstance(mActivity).loadThumbnail(view, face.photoId, false, false,
+                new ContactPhotoManager.DefaultImageRequest(face.name, face.lookupKey, false));
+        return view;
+    }
 
-        String members = ctx.getResources().getQuantityString(
-                R.plurals.zo_group_members, group.getMemberCount(), group.getMemberCount());
-        String sub = showAccount && !TextUtils.isEmpty(group.getAccountName())
-                ? members + " · " + group.getAccountName() : members;
-        card.addView(texts(ctx, name, sub, ZeroOneContactsStyleEngine.textPrimary(ctx),
-                ZeroOneContactsStyleEngine.textSecondary(ctx)), textLp());
+    /** The faces lie a little over each other. */
+    private LinearLayout.LayoutParams faceParams(int index) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(40f), dp(40f));
+        if (index > 0) params.setMarginStart(-dp(9f));
+        return params;
+    }
 
-        TextView chevron = new TextView(ctx);
-        chevron.setText("›");
-        chevron.setTextSize(22f);
-        chevron.setTextColor(ZeroOneContactsStyleEngine.textSecondary(ctx));
-        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        card.addView(chevron);
-
-        card.setContentDescription(name + ", " + sub);
-        card.setOnClickListener(v -> {
-            if (mCallbacks != null) mCallbacks.onOpenGroup(group.getGroupId());
+    private void write(Set<Long> contactIds, boolean mail) {
+        Context app = mActivity.getApplicationContext();
+        mExecutor.execute(() -> {
+            List<String> addresses = ZeroOneContactTools.addressesOf(app, contactIds, mail);
+            mMain.post(() -> {
+                if (!mActivity.isDestroyed()) {
+                    writeTo(mActivity, addresses, contactIds.size(), mail);
+                }
+            });
         });
-        return card;
     }
 
-    private LinearLayout row(Context ctx) {
-        LinearLayout row = new LinearLayout(ctx);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(72));
-        row.setPadding(dp(14), dp(12), dp(14), dp(12));
-        row.setClickable(true);
-        row.setFocusable(true);
-        return row;
+    /** Writes to everybody in a group. */
+    public static void writeToGroup(Activity activity, long groupId, boolean mail) {
+        Context app = activity.getApplicationContext();
+        Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            Set<Long> ids = new HashSet<>();
+            List<String> addresses = new ArrayList<>();
+            try {
+                for (Face face : members(app).getOrDefault(groupId, new ArrayList<>())) {
+                    ids.add(face.contactId);
+                }
+                addresses.addAll(ZeroOneContactTools.addressesOf(app, ids, mail));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Reading the group failed", e);
+            }
+            main.post(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                    writeTo(activity, addresses, ids.size(), mail);
+                }
+            });
+        }, "zo-group-write").start();
     }
 
-    private TextView tile(Context ctx, String label, int fill, int ink) {
-        TextView tile = new TextView(ctx);
-        tile.setText(label);
-        tile.setTextSize(17f);
-        tile.setTypeface(null, Typeface.BOLD);
-        tile.setGravity(Gravity.CENTER);
-        tile.setTextColor(ink);
-        tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ZeroOneContactsStyleEngine.applyAccentTile(tile, fill, 16f);
-        return tile;
-    }
-
-    private LinearLayout texts(Context ctx, String title, String sub, int titleColor, int subColor) {
-        LinearLayout col = new LinearLayout(ctx);
-        col.setOrientation(LinearLayout.VERTICAL);
-        TextView t = new TextView(ctx);
-        t.setText(title);
-        t.setTextSize(15.5f);
-        t.setTypeface(null, Typeface.BOLD);
-        t.setMaxLines(1);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setTextColor(titleColor);
-        col.addView(t);
-        TextView s = new TextView(ctx);
-        s.setText(sub);
-        s.setTextSize(12.5f);
-        s.setMaxLines(1);
-        s.setEllipsize(TextUtils.TruncateAt.END);
-        s.setTextColor(subColor);
-        s.setPadding(0, dp(2), 0, 0);
-        col.addView(s);
-        return col;
-    }
-
-    private LinearLayout.LayoutParams textLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        lp.setMarginStart(dp(14));
-        lp.setMarginEnd(dp(8));
-        return lp;
-    }
-
-    private LinearLayout.LayoutParams cardLp(int bottomDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = dp(bottomDp);
-        return lp;
+    /** Starts one message to everybody, and says so when somebody could not be included. */
+    static void writeTo(Activity activity, List<String> addresses, int people, boolean mail) {
+        if (addresses.isEmpty()) {
+            Toast.makeText(activity, mail ? R.string.zo_group_no_mail : R.string.zo_group_no_number,
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.fromParts(
+                mail ? "mailto" : "smsto", TextUtils.join(mail ? "," : ";", addresses), null));
+        try {
+            activity.startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(activity, R.string.zo_action_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        int missing = people - addresses.size();
+        if (missing > 0) {
+            Toast.makeText(activity, activity.getString(
+                    R.string.zo_group_missing, missing), Toast.LENGTH_LONG).show();
+        }
     }
 
     private int dp(float value) {
-        return Math.round(ZeroOneContactsStyleEngine.dp(mActivity, value));
+        return ZeroOneUi.dp(mActivity, value);
     }
 }

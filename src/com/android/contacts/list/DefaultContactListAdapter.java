@@ -34,6 +34,7 @@ import com.android.contacts.compat.ContactsCompat;
 import com.android.contacts.model.account.AccountWithDataSet;
 import com.android.contacts.preference.ContactsPreferences;
 import com.android.contacts.zeroone.ZeroOneContactsDirectoryCache;
+import com.android.contacts.zeroone.ZeroOnePendingDelete;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,6 +49,12 @@ public class DefaultContactListAdapter extends ContactListAdapter {
 
     public DefaultContactListAdapter(Context context) {
         super(context);
+    }
+
+    /** The letter is above the card, and shown large while a finger is on the letters. */
+    @Override
+    protected boolean isSectionHeaderPinned() {
+        return false;
     }
 
     @Override
@@ -168,7 +175,9 @@ public class DefaultContactListAdapter extends ContactListAdapter {
 
     private void configureSelection(
             CursorLoader loader, long directoryId, ContactListFilter filter) {
+        final String exceptDeleted = ZeroOnePendingDelete.selection();
         if (filter == null) {
+            if (exceptDeleted != null) loader.setSelection(exceptDeleted);
             return;
         }
 
@@ -228,6 +237,11 @@ public class DefaultContactListAdapter extends ContactListAdapter {
                 }
                 break;
             }
+        }
+        if (exceptDeleted != null && filter.filterType != ContactListFilter.FILTER_TYPE_DEVICE_CONTACTS
+                && filter.filterType != ContactListFilter.FILTER_TYPE_SIM_CONTACTS) {
+            if (selection.length() > 0) selection.append(" AND ");
+            selection.append(exceptDeleted);
         }
         loader.setSelection(selection.toString());
         loader.setSelectionArgs(selectionArgs.toArray(new String[0]));

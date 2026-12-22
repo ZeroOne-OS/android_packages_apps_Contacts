@@ -914,15 +914,12 @@ public class RawContactEditorView extends LinearLayout implements View.OnClickLi
                         /* attachToRoot =*/ false);
         kindSectionView.setIsUserProfile(mIsUserProfile);
 
-        if (Phone.CONTENT_ITEM_TYPE.equals(mimeType)
-                || Email.CONTENT_ITEM_TYPE.equals(mimeType)) {
-            // Phone numbers and email addresses are always displayed,
-            // even if they are empty
+        if (Phone.CONTENT_ITEM_TYPE.equals(mimeType)) {
+            // A name and a number are enough for a contact. Everything else is there when it is in
+            // use, and behind "More fields" otherwise.
             kindSectionView.setHideWhenEmpty(false);
         }
 
-        // Since phone numbers and email addresses displayed even if they are empty,
-        // they will be the only types you add new values to initially for new contacts
         kindSectionView.setShowOneEmptyEditor(true);
 
         kindSectionView.setState(kindSectionData, mViewIdGenerator, mListener, this);

@@ -45,6 +45,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import androidx.core.content.ContextCompat;
 import com.android.contacts.ContactSaveService;
@@ -67,6 +68,8 @@ import com.android.contacts.logging.ScreenEvent;
 import com.android.contacts.model.account.AccountWithDataSet;
 import com.android.contacts.util.ImplicitIntentsUtil;
 import com.android.contactsbind.FeedbackHelper;
+import com.android.contacts.zeroone.ZeroOneGroupsPanel;
+import org.zeroone.support.appstyle.ZeroOneUi;
 import com.google.common.primitives.Longs;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -779,6 +782,26 @@ public class GroupMembersFragment extends MultiSelectContactsListFragment<GroupM
             }
         });
         return view;
+    }
+
+    @Override
+    protected void onCreateView(LayoutInflater inflater, ViewGroup container) {
+        super.onCreateView(inflater, container);
+        final Context context = getContext();
+        final TextView write = ZeroOneUi.button(
+                context, getString(R.string.zo_group_message), true);
+        write.setOnClickListener(v -> {
+            if (mGroupMetaData != null) {
+                ZeroOneGroupsPanel.writeToGroup(
+                        getActivity(), mGroupMetaData.groupId, /* mail */ false);
+            }
+        });
+        final FrameLayout header = new FrameLayout(context);
+        header.setPadding(ZeroOneUi.dp(context, 14f), ZeroOneUi.dp(context, 4f),
+                ZeroOneUi.dp(context, 14f), ZeroOneUi.dp(context, 8f));
+        header.addView(write, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        getListView().addHeaderView(header, null, /* isSelectable */ false);
     }
 
     @Override

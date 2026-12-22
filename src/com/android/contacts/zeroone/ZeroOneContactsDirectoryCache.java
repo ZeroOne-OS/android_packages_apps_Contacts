@@ -5,26 +5,27 @@
 
 package com.android.contacts.zeroone;
 
+import android.app.Activity;
 import android.content.Context;
 import android.database.Cursor;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.ContactsContract;
 import android.text.TextUtils;
 import android.util.LongSparseArray;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.android.contacts.R;
+import com.android.contacts.ContactPhotoManager;
+import com.android.contacts.logging.ScreenEvent;
+import com.android.contacts.util.ImplicitIntentsUtil;
+
+import org.zeroone.support.appstyle.ZeroOneUi;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,17 +58,15 @@ public final class ZeroOneContactsDirectoryCache {
         public final String lookupKey;
         public final String displayName;
         public final String firstName;
-        public final String initials;
-        public final int toneIndex;
+        public final long photoId;
 
         public FavoriteItem(long contactId, String lookupKey, String displayName,
-                String firstName, String initials, int toneIndex) {
+                String firstName, long photoId) {
             this.contactId = contactId;
             this.lookupKey = lookupKey;
             this.displayName = displayName;
             this.firstName = firstName;
-            this.initials = initials;
-            this.toneIndex = toneIndex;
+            this.photoId = photoId;
         }
     }
 
@@ -213,14 +212,14 @@ public final class ZeroOneContactsDirectoryCache {
                 new String[]{
                         ContactsContract.Contacts._ID,
                         ContactsContract.Contacts.LOOKUP_KEY,
-                        ContactsContract.Contacts.DISPLAY_NAME_PRIMARY
+                        ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
+                        ContactsContract.Contacts.PHOTO_ID
                 },
                 ContactsContract.Contacts.STARRED + "=1",
                 null,
                 ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC")) {
             if (c != null) {
-                int idx = 0;
-                while (c.moveToNext() && list.size() < 12) {
+                while (c.moveToNext() && list.size() < 24) {
                     long id = c.getLong(0);
                     String lookup = c.getString(1);
                     String name = c.getString(2);
@@ -230,9 +229,7 @@ public final class ZeroOneContactsDirectoryCache {
                             lookup,
                             name,
                             extractFirstName(name),
-                            extractInitials(name),
-                            idx % 3));
-                    idx++;
+                            c.getLong(3)));
                 }
             }
         } catch (Exception ignored) {
@@ -248,112 +245,46 @@ public final class ZeroOneContactsDirectoryCache {
         return first.length() > 10 ? first.substring(0, 10) : first;
     }
 
-    public static String extractInitials(String raw) {
-        if (TextUtils.isEmpty(raw)) return "#";
-        String[] parts = raw.trim().split("\\s+");
-        StringBuilder sb = new StringBuilder();
-        for (String p : parts) {
-            if (!p.isEmpty() && Character.isLetter(p.charAt(0))) {
-                sb.append(Character.toUpperCase(p.charAt(0)));
-                if (sb.length() == 2) return sb.toString();
-            }
-        }
-        if (sb.length() == 1 && parts[0].length() >= 2 && Character.isLetter(parts[0].charAt(1))) {
-            sb.append(Character.toUpperCase(parts[0].charAt(1)));
-        }
-        return sb.length() > 0 ? sb.toString() : "#";
-    }
-
+    /** Fills the row of favorites: the picture with the first name under it. */
     public static void populateFavoritesStrip(
             Context ctx, LinearLayout container, List<FavoriteItem> items) {
         container.removeAllViews();
-        int cardW = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 84f));
-        int gap = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 9f));
-        int avSize = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 44f));
-        int starSize = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 17f));
-
+        int width = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 76f));
+        int size = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 62f));
         for (FavoriteItem item : items) {
-            LinearLayout card = new LinearLayout(ctx);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER_HORIZONTAL);
-            card.setClickable(true);
-            card.setFocusable(true);
-            int padH = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 8f));
-            int padTop = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 11f));
-            int padBot = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 9f));
-            card.setPadding(padH, padTop, padH, padBot);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    cardW, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMarginEnd(gap);
-            card.setLayoutParams(lp);
-            ZeroOneContactsStyleEngine.applyCardSurface(card, 22f);
+            LinearLayout cell = new LinearLayout(ctx);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setFocusable(true);
+            cell.setContentDescription(item.displayName);
 
-            FrameLayout avWrap = new FrameLayout(ctx);
-            avWrap.setLayoutParams(new LinearLayout.LayoutParams(avSize, avSize));
+            ImageView photo = new ImageView(ctx);
+            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            photo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ZeroOneUi.round(photo, 20f);
+            ContactPhotoManager.getInstance(ctx).loadThumbnail(photo, item.photoId, false, false,
+                    new ContactPhotoManager.DefaultImageRequest(
+                            item.displayName, item.lookupKey, false));
+            cell.addView(photo, new LinearLayout.LayoutParams(size, size));
 
-            TextView av = new TextView(ctx);
-            av.setLayoutParams(new FrameLayout.LayoutParams(avSize, avSize));
-            av.setGravity(Gravity.CENTER);
-            av.setText(item.initials);
-            av.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-            av.setTypeface(Typeface.DEFAULT_BOLD);
-            int fill = item.toneIndex == 1
-                    ? ZeroOneContactsStyleEngine.tertiaryContainer(ctx)
-                    : (item.toneIndex == 2
-                            ? ZeroOneContactsStyleEngine.warnContainer(ctx)
-                            : ZeroOneContactsStyleEngine.primaryContainer(ctx));
-            int ink = item.toneIndex == 1
-                    ? ZeroOneContactsStyleEngine.onTertiaryContainer(ctx)
-                    : (item.toneIndex == 2
-                            ? ZeroOneContactsStyleEngine.warnText(ctx)
-                            : ZeroOneContactsStyleEngine.onPrimaryContainer(ctx));
-            av.setTextColor(ink);
-            GradientDrawable avBg = new GradientDrawable();
-            avBg.setCornerRadius(ZeroOneContactsStyleEngine.dp(ctx, 16f));
-            avBg.setColor(fill);
-            av.setBackground(avBg);
-            avWrap.addView(av);
+            TextView name = ZeroOneUi.text(ctx, item.firstName, 14f,
+                    ZeroOneContactsStyleEngine.textPrimary(ctx), true);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            name.setPadding(0, Math.round(ZeroOneContactsStyleEngine.dp(ctx, 6f)), 0, 0);
+            name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            cell.addView(name);
 
-            TextView star = new TextView(ctx);
-            FrameLayout.LayoutParams starLp = new FrameLayout.LayoutParams(starSize, starSize);
-            starLp.gravity = Gravity.BOTTOM | Gravity.END;
-            star.setLayoutParams(starLp);
-            star.setGravity(Gravity.CENTER);
-            star.setText("★");
-            star.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-            star.setTextColor(ZeroOneContactsStyleEngine.warnText(ctx));
-            GradientDrawable starBg = new GradientDrawable();
-            starBg.setShape(GradientDrawable.OVAL);
-            starBg.setColor(ZeroOneContactsStyleEngine.windowBg(ctx));
-            star.setBackground(starBg);
-            avWrap.addView(star);
-
-            TextView nameTv = new TextView(ctx);
-            LinearLayout.LayoutParams nameLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            nameLp.topMargin = Math.round(ZeroOneContactsStyleEngine.dp(ctx, 6f));
-            nameTv.setLayoutParams(nameLp);
-            nameTv.setGravity(Gravity.CENTER);
-            nameTv.setMaxLines(1);
-            nameTv.setEllipsize(TextUtils.TruncateAt.END);
-            nameTv.setText(item.firstName);
-            nameTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            nameTv.setTypeface(Typeface.DEFAULT_BOLD);
-            nameTv.setTextColor(ZeroOneContactsStyleEngine.textPrimary(ctx));
-
-            card.addView(avWrap);
-            card.addView(nameTv);
-
-            card.setOnClickListener(v -> {
+            cell.setOnClickListener(v -> {
                 Uri lookupUri = ContactsContract.Contacts.getLookupUri(
                         item.contactId, item.lookupKey);
                 if (lookupUri != null) {
-                    ContactsContract.QuickContact.showQuickContact(
-                            ctx, v, lookupUri,
-                            ContactsContract.QuickContact.MODE_LARGE, null);
+                    ImplicitIntentsUtil.startQuickContact(
+                            (Activity) ctx, lookupUri, ScreenEvent.ScreenType.FAVORITES);
                 }
             });
-            container.addView(card);
+            container.addView(cell, new LinearLayout.LayoutParams(
+                    width, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
     }
 }

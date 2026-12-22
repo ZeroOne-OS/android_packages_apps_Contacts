@@ -23,7 +23,13 @@ import android.provider.ContactsContract.RawContacts;
 import android.text.TextUtils;
 import android.util.Log;
 
+import com.android.vcard.VCardComposer;
+import com.android.vcard.VCardConfig;
+
+import java.io.BufferedWriter;
 import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -37,8 +43,8 @@ import java.util.Set;
  * Production-safe ContactsProvider utilities for ZeroOne Contacts 2.0:
  * - Multi-account Sync Hub status (Google GMS, CardDAV/DAVx5, Local, SIM) + manual sync trigger
  * - Smart Duplicate Scanner & Lossless Aggregation Merger
- * - Batch Indonesian 08xx -> +62 8xx Phone Normalizer
- * - Offline SAF vCard 3.0 Backup exporter
+ * - Numbers without a country code
+ * - Backup to a file
  * - My Card (Profile) reader for instant QR sharing
  */
 public final class ZeroOneContactTools {
@@ -59,11 +65,21 @@ public final class ZeroOneContactTools {
         public int simContacts;
     }
 
+    /** Contacts that share a number, so they are probably the same person. */
     public static final class DuplicateGroup {
-        public String canonicalKey;
-        public String displayName;
-        public String samplePhone;
+        public String key;
+        public final List<Person> people = new ArrayList<>();
         public final List<Long> rawContactIds = new ArrayList<>();
+    }
+
+    /** A contact, with what is needed to show it. */
+    public static final class Person {
+        public long contactId;
+        public String lookupKey;
+        public String name;
+        public String phone;
+        public long photoId;
+        public int source;
     }
 
     public static final class NormalizeCandidate {
@@ -155,64 +171,91 @@ public final class ZeroOneContactTools {
         return triggered;
     }
 
-    /**
-     * Scans for contacts sharing the exact same canonical phone number across different
-     * contact_ids (including mismatches like 0813... vs +62813...).
-     */
+    /** Contacts with the same number, however it is written, except those the user keeps apart. */
     public static List<DuplicateGroup> scanDuplicateContacts(Context context) {
-        Map<String, List<long[]>> keyToRows = new LinkedHashMap<>();
-        Map<Long, String> rawToName = new HashMap<>();
-        Map<Long, String> rawToPhone = new HashMap<>();
-
-        ContentResolver cr = context.getContentResolver();
+        Map<String, Map<Long, Person>> byNumber = new LinkedHashMap<>();
+        Map<String, Set<Long>> rawIds = new HashMap<>();
         String[] proj = {
                 Phone.CONTACT_ID,
                 Phone.RAW_CONTACT_ID,
                 Phone.DISPLAY_NAME_PRIMARY,
-                Phone.NUMBER
+                Phone.NUMBER,
+                Phone.LOOKUP_KEY,
+                Phone.PHOTO_ID,
         };
-        try (Cursor c = cr.query(Phone.CONTENT_URI, proj, null, null, null)) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    long contactId = c.getLong(0);
-                    long rawId = c.getLong(1);
-                    String name = c.getString(2);
-                    String number = c.getString(3);
-                    String key = canonicalPhoneKey(context, number);
-                    if (key == null) continue;
-                    List<long[]> list = keyToRows.get(key);
-                    if (list == null) {
-                        list = new ArrayList<>();
-                        keyToRows.put(key, list);
-                    }
-                    list.add(new long[]{contactId, rawId});
-                    if (!TextUtils.isEmpty(name)) rawToName.put(rawId, name);
-                    if (!TextUtils.isEmpty(number)) rawToPhone.put(rawId, number);
+        try (Cursor c = context.getContentResolver().query(
+                Phone.CONTENT_URI, proj, null, null, null)) {
+            while (c != null && c.moveToNext()) {
+                String key = canonicalPhoneKey(context, c.getString(3));
+                if (key == null) continue;
+                long contactId = c.getLong(0);
+                Map<Long, Person> people =
+                        byNumber.computeIfAbsent(key, k -> new LinkedHashMap<>());
+                if (!people.containsKey(contactId)) {
+                    Person person = new Person();
+                    person.contactId = contactId;
+                    person.name = c.getString(2);
+                    person.phone = c.getString(3);
+                    person.lookupKey = c.getString(4);
+                    person.photoId = c.getLong(5);
+                    ZeroOneContactsDirectoryCache.ContactMeta meta =
+                            ZeroOneContactsDirectoryCache.getMeta(contactId);
+                    person.source = meta == null
+                            ? ZeroOneContactsDirectoryCache.SOURCE_LOCAL : meta.source;
+                    people.put(contactId, person);
                 }
+                rawIds.computeIfAbsent(key, k -> new HashSet<>()).add(c.getLong(1));
             }
         } catch (Exception e) {
             Log.w(TAG, "scanDuplicateContacts failed", e);
         }
 
+        Set<String> apart = ZeroOneContactsPrefs.getKeptApart(context);
+        Set<Set<Long>> seen = new HashSet<>();
         List<DuplicateGroup> groups = new ArrayList<>();
-        for (Map.Entry<String, List<long[]>> entry : keyToRows.entrySet()) {
-            Set<Long> distinctContactIds = new HashSet<>();
-            Set<Long> distinctRawIds = new HashSet<>();
-            for (long[] pair : entry.getValue()) {
-                distinctContactIds.add(pair[0]);
-                distinctRawIds.add(pair[1]);
+        for (Map.Entry<String, Map<Long, Person>> entry : byNumber.entrySet()) {
+            Map<Long, Person> people = entry.getValue();
+            // Two people with two numbers in common are asked about once
+            if (people.size() < 2 || apart.contains(entry.getKey())
+                    || !seen.add(new HashSet<>(people.keySet()))) {
+                continue;
             }
-            if (distinctContactIds.size() >= 2 && distinctRawIds.size() >= 2) {
-                DuplicateGroup g = new DuplicateGroup();
-                g.canonicalKey = entry.getKey();
-                g.rawContactIds.addAll(distinctRawIds);
-                long firstRaw = g.rawContactIds.get(0);
-                g.displayName = rawToName.get(firstRaw);
-                g.samplePhone = rawToPhone.get(firstRaw);
-                groups.add(g);
-            }
+            DuplicateGroup group = new DuplicateGroup();
+            group.key = entry.getKey();
+            group.people.addAll(people.values());
+            group.rawContactIds.addAll(rawIds.get(entry.getKey()));
+            groups.add(group);
         }
         return groups;
+    }
+
+    /** Contacts that can neither be called nor written to. */
+    public static List<Person> scanWithoutNumber(Context context) {
+        Set<Long> withMail = new HashSet<>();
+        ContentResolver cr = context.getContentResolver();
+        try (Cursor c = cr.query(Email.CONTENT_URI, new String[] {Email.CONTACT_ID},
+                null, null, null)) {
+            while (c != null && c.moveToNext()) withMail.add(c.getLong(0));
+        }
+        List<Person> people = new ArrayList<>();
+        try (Cursor c = cr.query(ContactsContract.Contacts.CONTENT_URI, new String[] {
+                ContactsContract.Contacts._ID,
+                ContactsContract.Contacts.LOOKUP_KEY,
+                ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
+                ContactsContract.Contacts.PHOTO_ID,
+        }, ContactsContract.Contacts.HAS_PHONE_NUMBER + "=0", null,
+                ContactsContract.Contacts.SORT_KEY_PRIMARY)) {
+            while (c != null && c.moveToNext()) {
+                if (withMail.contains(c.getLong(0))) continue;
+                Person person = new Person();
+                person.contactId = c.getLong(0);
+                person.lookupKey = c.getString(1);
+                person.name = c.getString(2);
+                person.photoId = c.getLong(3);
+                people.add(person);
+            }
+        }
+        return people;
     }
 
     /**
@@ -247,31 +290,22 @@ public final class ZeroOneContactTools {
         }
     }
 
+    /** Numbers saved as they are dialed inside the country, with how they are written abroad. */
     public static List<NormalizeCandidate> scanLocalNumbers(Context context) {
         List<NormalizeCandidate> out = new ArrayList<>();
-        String prefix = ZeroOneContactsPrefs.getCountryPrefix(context);
-        ContentResolver cr = context.getContentResolver();
-        String[] proj = {
-                Phone._ID,
-                Phone.DISPLAY_NAME_PRIMARY,
-                Phone.NUMBER
-        };
-        try (Cursor c = cr.query(Phone.CONTENT_URI, proj, null, null, null)) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    long dataId = c.getLong(0);
-                    String name = c.getString(1);
-                    String number = c.getString(2);
-                    String normalized = ZeroOneDirectActions.normalizeLocalMobile(number, prefix);
-                    if (normalized != null && !normalized.equals(number)) {
-                        NormalizeCandidate nc = new NormalizeCandidate();
-                        nc.dataId = dataId;
-                        nc.displayName = name;
-                        nc.oldNumber = number;
-                        nc.newNumber = normalized;
-                        out.add(nc);
-                    }
-                }
+        String[] proj = {Phone._ID, Phone.DISPLAY_NAME_PRIMARY, Phone.NUMBER};
+        try (Cursor c = context.getContentResolver().query(
+                Phone.CONTENT_URI, proj, null, null, Phone.SORT_KEY_PRIMARY)) {
+            while (c != null && c.moveToNext()) {
+                String number = c.getString(2);
+                String international = ZeroOneDirectActions.toInternational(context, number);
+                if (international == null) continue;
+                NormalizeCandidate candidate = new NormalizeCandidate();
+                candidate.dataId = c.getLong(0);
+                candidate.displayName = c.getString(1);
+                candidate.oldNumber = number;
+                candidate.newNumber = international;
+                out.add(candidate);
             }
         } catch (Exception e) {
             Log.w(TAG, "scanLocalNumbers failed", e);
@@ -299,105 +333,65 @@ public final class ZeroOneContactTools {
     }
 
     /**
-     * Exports all contacts into a standard UTF-8 vCard 3.0 stream via SAF URI.
-     * Returns number of exported contacts, or -1 on error.
+     * Writes all contacts, with everything that is saved about them, to a file.
+     *
+     * @return how many contacts were written, or -1 when it failed
      */
     public static int exportAllToVCardUri(Context context, Uri destUri) {
-        ContentResolver cr = context.getContentResolver();
-        Map<Long, String> names = new LinkedHashMap<>();
-        Map<Long, List<String>> phones = new HashMap<>();
-        Map<Long, List<String>> emails = new HashMap<>();
-
-        try (Cursor c = cr.query(
-                ContactsContract.Contacts.CONTENT_URI,
-                new String[]{ContactsContract.Contacts._ID,
-                        ContactsContract.Contacts.DISPLAY_NAME_PRIMARY},
-                null, null, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC")) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    names.put(c.getLong(0), c.getString(1));
-                }
+        VCardComposer composer = new VCardComposer(context, VCardConfig.VCARD_TYPE_V30_GENERIC, true);
+        try (OutputStream stream = context.getContentResolver().openOutputStream(destUri, "wt")) {
+            if (stream == null) return -1;
+            if (!composer.init(ContactsContract.Contacts.CONTENT_URI,
+                    new String[] {ContactsContract.Contacts._ID}, null, null, null,
+                    ContactsContract.RawContactsEntity.CONTENT_URI)) {
+                return VCardComposer.FAILURE_REASON_NO_ENTRY.equals(composer.getErrorReason())
+                        ? 0 : -1;
             }
-        } catch (Exception e) {
-            Log.e(TAG, "export contacts query failed", e);
-            return -1;
-        }
-
-        try (Cursor c = cr.query(
-                Phone.CONTENT_URI,
-                new String[]{Phone.CONTACT_ID, Phone.NUMBER},
-                null, null, null)) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    long id = c.getLong(0);
-                    String num = c.getString(1);
-                    if (TextUtils.isEmpty(num)) continue;
-                    List<String> list = phones.get(id);
-                    if (list == null) {
-                        list = new ArrayList<>();
-                        phones.put(id, list);
-                    }
-                    list.add(num.trim());
-                }
-            }
-        } catch (Exception ignored) {}
-
-        try (Cursor c = cr.query(
-                Email.CONTENT_URI,
-                new String[]{Email.CONTACT_ID, Email.ADDRESS},
-                null, null, null)) {
-            if (c != null) {
-                while (c.moveToNext()) {
-                    long id = c.getLong(0);
-                    String addr = c.getString(1);
-                    if (TextUtils.isEmpty(addr)) continue;
-                    List<String> list = emails.get(id);
-                    if (list == null) {
-                        list = new ArrayList<>();
-                        emails.put(id, list);
-                    }
-                    list.add(addr.trim());
-                }
-            }
-        } catch (Exception ignored) {}
-
-        int count = 0;
-        try (OutputStream os = cr.openOutputStream(destUri)) {
-            if (os == null) return -1;
-            for (Map.Entry<Long, String> e : names.entrySet()) {
-                long id = e.getKey();
-                String name = e.getValue();
-                List<String> ph = phones.get(id);
-                List<String> em = emails.get(id);
-                if (TextUtils.isEmpty(name) && (ph == null || ph.isEmpty())
-                        && (em == null || em.isEmpty())) {
-                    continue;
-                }
-                StringBuilder vc = new StringBuilder();
-                vc.append("BEGIN:VCARD\r\nVERSION:3.0\r\n");
-                String safeName = name == null ? "" : name.replace("\r", " ").replace("\n", " ");
-                vc.append("FN:").append(safeName).append("\r\n");
-                vc.append("N:;").append(safeName).append(";;;\r\n");
-                if (ph != null) {
-                    for (String p : ph) {
-                        vc.append("TEL;TYPE=CELL:").append(p).append("\r\n");
-                    }
-                }
-                if (em != null) {
-                    for (String m : em) {
-                        vc.append("EMAIL:").append(m).append("\r\n");
-                    }
-                }
-                vc.append("END:VCARD\r\n");
-                os.write(vc.toString().getBytes(StandardCharsets.UTF_8));
+            Writer writer = new BufferedWriter(
+                    new OutputStreamWriter(stream, StandardCharsets.UTF_8));
+            int count = 0;
+            while (!composer.isAfterLast()) {
+                writer.write(composer.createOneEntry());
                 count++;
             }
-            os.flush();
+            writer.flush();
             return count;
         } catch (Exception e) {
-            Log.e(TAG, "exportAllToVCardUri write failed", e);
+            Log.e(TAG, "Writing the contacts failed", e);
             return -1;
+        } finally {
+            composer.terminate();
         }
+    }
+
+    public static int countContacts(Context context) {
+        try (Cursor c = context.getContentResolver().query(ContactsContract.Contacts.CONTENT_URI,
+                new String[] {ContactsContract.Contacts._ID}, null, null, null)) {
+            return c == null ? 0 : c.getCount();
+        }
+    }
+
+    /** Numbers (or mail addresses) of the contacts, the preferred one of each. */
+    public static List<String> addressesOf(Context context, Set<Long> contactIds, boolean mail) {
+        Map<Long, String> found = new LinkedHashMap<>();
+        Uri uri = mail ? Email.CONTENT_URI : Phone.CONTENT_URI;
+        // CONTACT_ID, DATA1 and IS_SUPER_PRIMARY are the same columns for both; a mobile number is
+        // better for a message than another one
+        String order = Data.IS_SUPER_PRIMARY + " DESC, " + Data.IS_PRIMARY + " DESC"
+                + (mail ? "" : ", " + Phone.TYPE + "=" + Phone.TYPE_MOBILE + " DESC");
+        try (Cursor c = context.getContentResolver().query(uri,
+                new String[] {Data.CONTACT_ID, Data.DATA1}, null, null, order)) {
+            while (c != null && c.moveToNext()) {
+                long id = c.getLong(0);
+                String address = c.getString(1);
+                if (contactIds.contains(id) && !TextUtils.isEmpty(address)) {
+                    found.putIfAbsent(id, address);
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Reading addresses failed", e);
+        }
+        return new ArrayList<>(found.values());
     }
 
     public static MyCardInfo loadMyCard(Context context) {

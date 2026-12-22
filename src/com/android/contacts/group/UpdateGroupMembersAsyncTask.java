@@ -34,7 +34,7 @@ import com.android.contacts.activities.PeopleActivity;
  * Only the raw contacts that belong to the specified account are added or removed.
  */
 public class UpdateGroupMembersAsyncTask extends AsyncTask<Void, Void, Intent> {
-    static final int TYPE_ADD = 0;
+    public static final int TYPE_ADD = 0;
     static final int TYPE_REMOVE = 1;
 
     private final Context mContext;

@@ -35,49 +35,15 @@
         android:clipToPadding="false"
         android:paddingBottom="0dp" />
 
-    <!-- ZeroOne Contacts 2.0 Floating Pill Bottom Navigation Dock -->
-    <LinearLayout
-        android:id="@+id/zo_bottom_dock_capsule"
+    <!-- The pages, or what can be done with chosen contacts; filled in code -->
+    <FrameLayout
+        android:id="@+id/zo_bottom"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="86dp"
-        android:layout_marginBottom="16dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="5dp">
-
-        <TextView
-            android:id="@+id/zo_nav_contacts"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/zo_nav_contacts"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/zo_nav_groups"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/zo_nav_groups"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/zo_nav_manage"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/zo_nav_manage"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="14dp" />
 
     <include layout="@layout/floating_action_button" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

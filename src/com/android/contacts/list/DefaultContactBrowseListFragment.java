@@ -35,8 +35,8 @@ import android.icu.text.MessageFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.provider.ContactsContract;
 import android.provider.ContactsContract.Directory;
+import android.provider.ContactsContract;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
@@ -54,10 +54,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout.LayoutParams;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import androidx.core.content.ContextCompat;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-
 import com.android.contacts.ContactSaveService;
 import com.android.contacts.Experiments;
 import com.android.contacts.R;
@@ -65,8 +63,6 @@ import com.android.contacts.activities.ActionBarAdapter;
 import com.android.contacts.activities.PeopleActivity;
 import com.android.contacts.compat.CompatUtils;
 import com.android.contacts.interactions.ContactDeletionInteraction;
-import com.android.contacts.interactions.ContactMultiDeletionInteraction;
-import com.android.contacts.interactions.ContactMultiDeletionInteraction.MultiContactDeleteListener;
 import com.android.contacts.list.ContactListFilterController.ContactListFilterListener;
 import com.android.contacts.logging.ListEvent;
 import com.android.contacts.logging.Logger;
@@ -80,11 +76,13 @@ import com.android.contacts.util.AccountFilterUtil;
 import com.android.contacts.util.ImplicitIntentsUtil;
 import com.android.contacts.util.SharedPreferenceUtil;
 import com.android.contacts.util.SyncUtil;
+import com.android.contacts.zeroone.ZeroOneEmptyContacts;
+import com.android.contacts.zeroone.ZeroOneGroupChooser;
+import com.android.contacts.zeroone.ZeroOnePendingDelete;
 import com.android.contactsbind.FeatureHighlightHelper;
 import com.android.contactsbind.experiments.Flags;
-
 import com.google.common.util.concurrent.Futures;
-
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -100,7 +98,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
     private static final String TAG = "DefaultListFragment";
     private static final String ENABLE_DEBUG_OPTIONS_HIDDEN_CODE = "debug debug!";
-    private static final String KEY_DELETION_IN_PROGRESS = "deletionInProgress";
     private static final String KEY_SEARCH_RESULT_CLICKED = "search_result_clicked";
 
     private static final int ACTIVITY_REQUEST_CODE_SHARE = 0;
@@ -144,12 +141,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     private boolean mFragmentInitialized;
 
     private boolean mFromOnNewIntent;
-
-    /**
-     * This is to tell whether we need to restart ContactMultiDeletionInteraction and set listener.
-     * if screen is rotated while deletion dialog is shown.
-     */
-    private boolean mIsDeletionInProgress;
 
     /**
      * This is to disable {@link #onOptionsItemSelected} when we trying to stop the
@@ -296,9 +287,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             bindListHeader(data == null ? 0 : data.getCount());
         }
         super.onLoadFinished(loader, data);
-        if (!isSearchMode()) {
-            maybeShowHamburgerFeatureHighlight();
-        }
+        mActivity.updateLetters();
         if (mActionBarAdapter != null) {
             mActionBarAdapter.updateOverflowButtonColor();
         }
@@ -452,24 +441,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
     }
 
     private View getEmptyHomeView(LayoutInflater inflater) {
-        final View emptyHomeView = inflater.inflate(R.layout.empty_home_view, null);
-        // Set image margins.
-        final ImageView image = (ImageView) emptyHomeView.findViewById(R.id.empty_home_image);
-        final LayoutParams params = (LayoutParams) image.getLayoutParams();
-        final int screenHeight = getResources().getDisplayMetrics().heightPixels;
-        final int marginTop =
-                screenHeight / 2
-                        - getResources()
-                                .getDimensionPixelSize(R.dimen.empty_home_view_image_offset);
-        params.setMargins(0, marginTop, 0, 0);
-        params.gravity = Gravity.CENTER_HORIZONTAL;
-        image.setLayoutParams(params);
-
-        // Set up add contact button.
-        final Button addContactButton =
-                (Button) emptyHomeView.findViewById(R.id.add_contact_button);
-        addContactButton.setOnClickListener(mAddContactListener);
-        return emptyHomeView;
+        return ZeroOneEmptyContacts.create(getActivity());
     }
 
     private View getEmptyAccountView(LayoutInflater inflater) {
@@ -710,9 +682,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         setCheckBoxListListener(new CheckBoxListListener());
         setOnContactListActionListener(new ContactBrowserActionListener());
         if (savedInstanceState != null) {
-            if (savedInstanceState.getBoolean(KEY_DELETION_IN_PROGRESS)) {
-                deleteSelectedContacts();
-            }
             mSearchResultClicked = savedInstanceState.getBoolean(KEY_SEARCH_RESULT_CLICKED);
         }
 
@@ -906,6 +875,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             mActionBarAdapter.setSelectionCount(getSelectedContactIds().size());
             mActivity.invalidateOptionsMenu();
             mActionBarAdapter.updateOverflowButtonColor();
+            mActivity.updateZeroOneChrome();
         }
 
         @Override
@@ -1075,15 +1045,12 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
 
         final boolean isSearchOrSelectionMode =
                 mActionBarAdapter.isSearchMode() || mActionBarAdapter.isSelectionMode();
-        makeMenuItemVisible(menu, R.id.menu_search, !isSearchOrSelectionMode);
+        // The header and the bar at the bottom have these.
+        makeMenuItemVisible(menu, R.id.menu_search, false);
 
-        final boolean showSelectedContactOptions =
-                mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() != 0;
-        makeMenuItemVisible(menu, R.id.menu_share, showSelectedContactOptions);
-        makeMenuItemVisible(menu, R.id.menu_delete, showSelectedContactOptions);
-        final boolean showLinkContactsOptions =
-                mActionBarAdapter.isSelectionMode() && getSelectedContactIds().size() > 1;
-        makeMenuItemVisible(menu, R.id.menu_join, showLinkContactsOptions);
+        makeMenuItemVisible(menu, R.id.menu_share, false);
+        makeMenuItemVisible(menu, R.id.menu_delete, false);
+        makeMenuItemVisible(menu, R.id.menu_join, false);
 
         // Debug options need to be visible even in search mode.
         makeMenuItemVisible(
@@ -1164,7 +1131,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
      * Share all contacts that are currently selected. This method is pretty inefficient for
      * handling large numbers of contacts. I don't expect this to be a problem.
      */
-    private void shareSelectedContacts() {
+    public void shareSelectedContacts() {
         final StringBuilder uriListBuilder = new StringBuilder();
         for (Long contactId : getSelectedContactIds()) {
             final Uri contactUri =
@@ -1210,7 +1177,7 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         }
     }
 
-    private void joinSelectedContacts() {
+    public void joinSelectedContacts() {
         final Context context = getContext();
         final Intent intent =
                 ContactSaveService.createJoinSeveralContactsIntent(
@@ -1220,26 +1187,33 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
         mActionBarAdapter.setSelectionMode(false);
     }
 
-    private void deleteSelectedContacts() {
-        final ContactMultiDeletionInteraction multiDeletionInteraction =
-                ContactMultiDeletionInteraction.start(this, getSelectedContactIds());
-        multiDeletionInteraction.setListener(new MultiDeleteListener());
-        mIsDeletionInProgress = true;
+    /** Deletes the chosen contacts at once. The main screen offers to undo it. */
+    public void deleteSelectedContacts() {
+        final Map<Long, String> names = new HashMap<>();
+        final Cursor cursor = (Cursor) getAdapter().getCursor(0);
+        if (cursor != null && !cursor.isClosed()) {
+            final int position = cursor.getPosition();
+            for (int i = 0; i < cursor.getCount(); i++) {
+                if (cursor.moveToPosition(i)) {
+                    names.put(cursor.getLong(getAdapter().getContactColumnIdIndex()),
+                            cursor.getString(ContactListAdapter.ContactQuery.CONTACT_DISPLAY_NAME));
+                }
+            }
+            cursor.moveToPosition(position);
+        }
+        final List<Long> ids = new ArrayList<>(getSelectedContactIds());
+        final List<String> chosen = new ArrayList<>();
+        for (Long id : ids) {
+            chosen.add(names.get(id));
+        }
+        mActionBarAdapter.setSelectionMode(false);
+        ZeroOnePendingDelete.delete(getContext(), ids, chosen);
     }
 
-    private final class MultiDeleteListener implements MultiContactDeleteListener {
-        @Override
-        public void onDeletionFinished() {
-            // The parameters count and numSelected are both the number of contacts before deletion.
-            Logger.logListEvent(
-                    ListEvent.ActionType.DELETE,
-                    /* listType */ getListTypeIncludingSearch(),
-                    /* count */ getAdapter().getCount(), /* clickedIndex */
-                    -1,
-                    /* numSelected */ getSelectedContactIds().size());
-            mActionBarAdapter.setSelectionMode(false);
-            mIsDeletionInProgress = false;
-        }
+    /** Asks for a group and puts the chosen contacts in it. */
+    public void addSelectedContactsToGroup() {
+        ZeroOneGroupChooser.show(mActivity, getSelectedContactIdsArray(),
+                () -> mActionBarAdapter.setSelectionMode(false));
     }
 
     private int getListTypeIncludingSearch() {
@@ -1295,7 +1269,6 @@ public class DefaultContactBrowseListFragment extends ContactBrowseListFragment
             mActionBarAdapter.onSaveInstanceState(outState);
         }
         mDisableOptionItemSelected = true;
-        outState.putBoolean(KEY_DELETION_IN_PROGRESS, mIsDeletionInProgress);
         outState.putBoolean(KEY_SEARCH_RESULT_CLICKED, mSearchResultClicked);
     }
 

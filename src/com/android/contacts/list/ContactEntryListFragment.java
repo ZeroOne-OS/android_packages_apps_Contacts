@@ -513,7 +513,7 @@ public abstract class ContactEntryListFragment<T extends ContactEntryListAdapter
         mAdapter.clearPartitions();
     }
 
-    protected void reloadData() {
+    public void reloadData() {
         removePendingDirectorySearchRequests();
         mAdapter.onDataReload();
         mLoadPriorityDirectoriesOnly = true;

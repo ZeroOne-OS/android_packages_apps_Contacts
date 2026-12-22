@@ -400,7 +400,8 @@ public abstract class ContactBrowseListFragment extends
             }
         }
 
-        adapter.setIncludeFavorites(!searchMode && mFilter.isContactsFilterType());
+        // Favorites have their own row above the list.
+        adapter.setIncludeFavorites(false);
     }
 
     @Override
