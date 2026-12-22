@@ -11,6 +11,10 @@
     <!-- Color of contact name in list. -->
     <color name="contact_list_name_text_color">#F2F3F8</color>
     <color name="primary_text_color">#F2F3F8</color>
+    <!-- Dialogs use a dark theme at night, where force dark does not lighten these -->
+    <color name="contacts_text_color">#F2F3F8</color>
+    <color name="actionbar_text_color_black">#F2F3F8</color>
+    <color name="searchbox_text_color">#F2F3F8</color>
     <color name="secondary_text_color">#A6ABBE</color>
     <color name="dialtacts_primary_text_color">#F2F3F8</color>
     <color name="dialtacts_secondary_text_color">#A6ABBE</color>
