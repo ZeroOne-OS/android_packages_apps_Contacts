@@ -47,7 +47,10 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.core.content.ContextCompat;
+import androidx.core.os.BundleCompat;
+
 import com.android.contacts.ContactSaveService;
 import com.android.contacts.ContactsUtils;
 import com.android.contacts.GroupMetaDataLoader;
@@ -70,7 +73,9 @@ import com.android.contacts.util.ImplicitIntentsUtil;
 import com.android.contactsbind.FeedbackHelper;
 import com.android.contacts.zeroone.ZeroOneGroupsPanel;
 import org.zeroone.support.appstyle.ZeroOneUi;
+
 import com.google.common.primitives.Longs;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -649,11 +654,12 @@ public class GroupMembersFragment extends MultiSelectContactsListFragment<GroupM
     public void onCreate(Bundle savedState) {
         super.onCreate(savedState);
         if (savedState == null) {
-            mGroupUri = getArguments().getParcelable(ARG_GROUP_URI);
+            mGroupUri = BundleCompat.getParcelable(getArguments(), ARG_GROUP_URI, Uri.class);
         } else {
             mIsEditMode = savedState.getBoolean(KEY_IS_EDIT_MODE);
-            mGroupUri = savedState.getParcelable(KEY_GROUP_URI);
-            mGroupMetaData = savedState.getParcelable(KEY_GROUP_METADATA);
+            mGroupUri = BundleCompat.getParcelable(savedState, KEY_GROUP_URI, Uri.class);
+            mGroupMetaData = BundleCompat.getParcelable(
+                    savedState, KEY_GROUP_METADATA, GroupMetaData.class);
         }
         maybeAttachCheckBoxListener();
     }

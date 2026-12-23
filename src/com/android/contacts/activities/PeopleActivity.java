@@ -36,17 +36,6 @@ import android.os.Handler;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.Intents;
 import android.provider.ContactsContract.ProviderStatus;
-import androidx.annotation.LayoutRes;
-import androidx.coordinatorlayout.widget.CoordinatorLayout;
-import com.google.android.material.snackbar.Snackbar;
-import androidx.core.content.ContextCompat;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
-import androidx.core.view.GravityCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
-import androidx.appcompat.app.ActionBarDrawerToggle;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
 import android.util.Log;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
@@ -59,6 +48,18 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 import android.widget.ListView;
 import android.widget.Toast;
+
+import androidx.annotation.LayoutRes;
+import androidx.appcompat.app.ActionBarDrawerToggle;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.content.ContextCompat;
+import androidx.core.os.BundleCompat;
+import androidx.core.view.GravityCompat;
+import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.android.contacts.AppCompatContactsActivity;
 import com.android.contacts.ContactSaveService;
@@ -108,6 +109,7 @@ import com.android.contactsbind.FeatureHighlightHelper;
 import com.android.contactsbind.HelpUtils;
 import com.android.contactsbind.ObjectFactory;
 
+import com.google.android.material.snackbar.Snackbar;
 import com.google.common.util.concurrent.Futures;
 
 import java.util.Collections;
@@ -418,7 +420,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         mIsRecreatedInstance = (savedState != null);
 
         if (mIsRecreatedInstance) {
-            mGroupUri = savedState.getParcelable(KEY_GROUP_URI);
+            mGroupUri = BundleCompat.getParcelable(savedState, KEY_GROUP_URI, Uri.class);
         }
 
         createViewsAndFragments();
@@ -1176,7 +1178,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
     @Override
     protected void onRestoreInstanceState(Bundle savedInstanceState) {
         super.onRestoreInstanceState(savedInstanceState);
-        mGroupUri = savedInstanceState.getParcelable(KEY_GROUP_URI);
+        mGroupUri = BundleCompat.getParcelable(savedInstanceState, KEY_GROUP_URI, Uri.class);
     }
 
     private void onGroupDeleted(final Intent intent) {
@@ -1386,7 +1388,7 @@ public class PeopleActivity extends AppCompatContactsActivity implements
         // Select the account to create the group
         final Bundle extras = getIntent().getExtras();
         final Account account = extras == null ? null :
-                (Account) extras.getParcelable(Intents.Insert.EXTRA_ACCOUNT);
+                BundleCompat.getParcelable(extras, Intents.Insert.EXTRA_ACCOUNT, Account.class);
         if (account == null) {
             selectAccountForNewGroup();
         } else {
